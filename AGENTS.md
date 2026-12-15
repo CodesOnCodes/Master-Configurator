@@ -33,7 +33,9 @@ builds the images with AI.
   Count buttons and check the lapel by eye every time (AI often gets this wrong).
 - Cloth stays mid-grey in every master image. Colours come from code, never from the images.
 - Ghost-mannequin set: same 30 keys in `src/assets/ghost/` (webp + mask, canvas 1600x900, jacket left, trousers right).
-  Mask: R = cloth (jacket + trousers, buttons included), G = lining, B = outline flag, A = 255. The master is again
+  Mask: R = cloth (jacket + trousers, buttons included), G = lining, B = outline flag, A = 255 (where lining
+  meets cloth, R and G are soft and add up to 255, so the two colours blend over about two pixels; `paint` in `recolor.js` handles
+  that). The master is again
   `single_2_notch_standard`; `tools/process_ghost.py` aligns to it, removes the backdrop and its drop shadow, and writes
   `src/assets/ghost_report.json` (alignment per image and `split`, the x between jacket and trousers, which the page uses).
   Run:  `npm run ghost -- "<folder of raw ghost images>"`  (`--only`, `--clean`). The raw images may come back at another

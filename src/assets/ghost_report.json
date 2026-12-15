@@ -12,8 +12,8 @@
     "trousers": 0.978
    },
    "split_clear": true,
-   "cloth_px": 595043,
-   "lining_px": 11666,
+   "cloth_px": 589099,
+   "lining_px": 17281,
    "leg_gap_px": 826
   },
   "double_4_notch_standard": {
@@ -25,8 +25,8 @@
     "trousers": 0.982
    },
    "split_clear": true,
-   "cloth_px": 596700,
-   "lining_px": 9893,
+   "cloth_px": 590927,
+   "lining_px": 15309,
    "leg_gap_px": 938
   },
   "double_4_notch_wide": {
@@ -38,8 +38,8 @@
     "trousers": 0.978
    },
    "split_clear": true,
-   "cloth_px": 595483,
-   "lining_px": 11286,
+   "cloth_px": 591284,
+   "lining_px": 15119,
    "leg_gap_px": 882
   },
   "double_4_peak_slim": {
@@ -51,8 +51,8 @@
     "trousers": 0.969
    },
    "split_clear": true,
-   "cloth_px": 596483,
-   "lining_px": 9249,
+   "cloth_px": 590435,
+   "lining_px": 14901,
    "leg_gap_px": 937
   },
   "double_4_peak_standard": {
@@ -64,8 +64,8 @@
     "trousers": 0.977
    },
    "split_clear": true,
-   "cloth_px": 599439,
-   "lining_px": 9217,
+   "cloth_px": 593197,
+   "lining_px": 15107,
    "leg_gap_px": 869
   },
   "double_4_peak_wide": {
@@ -77,8 +77,8 @@
     "trousers": 0.976
    },
    "split_clear": true,
-   "cloth_px": 599457,
-   "lining_px": 10023,
+   "cloth_px": 594083,
+   "lining_px": 15102,
    "leg_gap_px": 818
   },
   "double_6_notch_slim": {
@@ -90,8 +90,8 @@
     "trousers": 0.98
    },
    "split_clear": true,
-   "cloth_px": 598280,
-   "lining_px": 10873,
+   "cloth_px": 590955,
+   "lining_px": 17831,
    "leg_gap_px": 955
   },
   "double_6_notch_standard": {
@@ -103,8 +103,8 @@
     "trousers": 0.977
    },
    "split_clear": true,
-   "cloth_px": 596323,
-   "lining_px": 7662,
+   "cloth_px": 589138,
+   "lining_px": 14503,
    "leg_gap_px": 1260
   },
   "double_6_notch_wide": {
@@ -116,8 +116,8 @@
     "trousers": 0.979
    },
    "split_clear": true,
-   "cloth_px": 596529,
-   "lining_px": 9978,
+   "cloth_px": 590074,
+   "lining_px": 16026,
    "leg_gap_px": 1065
   },
   "double_6_peak_slim": {
@@ -129,8 +129,8 @@
     "trousers": 0.979
    },
    "split_clear": true,
-   "cloth_px": 592227,
-   "lining_px": 12674,
+   "cloth_px": 587452,
+   "lining_px": 17117,
    "leg_gap_px": 1149
   },
   "double_6_peak_standard": {
@@ -142,8 +142,8 @@
     "trousers": 0.982
    },
    "split_clear": true,
-   "cloth_px": 596809,
-   "lining_px": 10120,
+   "cloth_px": 591145,
+   "lining_px": 15487,
    "leg_gap_px": 1070
   },
   "double_6_peak_wide": {
@@ -155,8 +155,8 @@
     "trousers": 0.979
    },
    "split_clear": true,
-   "cloth_px": 598551,
-   "lining_px": 9759,
+   "cloth_px": 593150,
+   "lining_px": 14932,
    "leg_gap_px": 1106
   },
   "single_1_notch_slim": {
@@ -168,8 +168,8 @@
     "trousers": 0.985
    },
    "split_clear": true,
-   "cloth_px": 577109,
-   "lining_px": 31587,
+   "cloth_px": 573545,
+   "lining_px": 34757,
    "leg_gap_px": 885
   },
   "single_1_notch_standard": {
@@ -181,8 +181,8 @@
     "trousers": 0.989
    },
    "split_clear": true,
-   "cloth_px": 580844,
-   "lining_px": 27471,
+   "cloth_px": 575223,
+   "lining_px": 32700,
    "leg_gap_px": 934
   },
   "single_1_notch_wide": {
@@ -194,8 +194,8 @@
     "trousers": 0.988
    },
    "split_clear": true,
-   "cloth_px": 582364,
-   "lining_px": 26938,
+   "cloth_px": 577438,
+   "lining_px": 31517,
    "leg_gap_px": 916
   },
   "single_1_peak_slim": {
@@ -207,8 +207,8 @@
     "trousers": 0.982
    },
    "split_clear": true,
-   "cloth_px": 578313,
-   "lining_px": 28893,
+   "cloth_px": 573910,
+   "lining_px": 32907,
    "leg_gap_px": 863
   },
   "single_1_peak_standard": {
@@ -220,8 +220,8 @@
     "trousers": 0.987
    },
    "split_clear": true,
-   "cloth_px": 583542,
-   "lining_px": 26978,
+   "cloth_px": 577804,
+   "lining_px": 32360,
    "leg_gap_px": 863
   },
   "single_1_peak_wide": {
@@ -233,8 +233,8 @@
     "trousers": 0.984
    },
    "split_clear": true,
-   "cloth_px": 583998,
-   "lining_px": 26581,
+   "cloth_px": 578634,
+   "lining_px": 31588,
    "leg_gap_px": 860
   },
   "single_2_notch_slim": {
@@ -246,8 +246,8 @@
     "trousers": 0.993
    },
    "split_clear": true,
-   "cloth_px": 578485,
-   "lining_px": 25856,
+   "cloth_px": 572086,
+   "lining_px": 31774,
    "leg_gap_px": 1069
   },
   "single_2_notch_standard": {
@@ -259,8 +259,8 @@
     "trousers": 1.0
    },
    "split_clear": true,
-   "cloth_px": 580467,
-   "lining_px": 26468,
+   "cloth_px": 575814,
+   "lining_px": 30721,
    "leg_gap_px": 1379
   },
   "single_2_notch_wide": {
@@ -272,8 +272,8 @@
     "trousers": 0.982
    },
    "split_clear": true,
-   "cloth_px": 578716,
-   "lining_px": 25425,
+   "cloth_px": 573981,
+   "lining_px": 29762,
    "leg_gap_px": 988
   },
   "single_2_peak_slim": {
@@ -285,8 +285,8 @@
     "trousers": 0.983
    },
    "split_clear": true,
-   "cloth_px": 579754,
-   "lining_px": 27246,
+   "cloth_px": 574592,
+   "lining_px": 31888,
    "leg_gap_px": 895
   },
   "single_2_peak_standard": {
@@ -298,8 +298,8 @@
     "trousers": 0.97
    },
    "split_clear": true,
-   "cloth_px": 577420,
-   "lining_px": 25771,
+   "cloth_px": 571656,
+   "lining_px": 31131,
    "leg_gap_px": 1071
   },
   "single_2_peak_wide": {
@@ -311,8 +311,8 @@
     "trousers": 0.959
    },
    "split_clear": true,
-   "cloth_px": 576343,
-   "lining_px": 25037,
+   "cloth_px": 571163,
+   "lining_px": 29761,
    "leg_gap_px": 1271
   },
   "single_3_notch_slim": {
@@ -324,8 +324,8 @@
     "trousers": 0.981
    },
    "split_clear": true,
-   "cloth_px": 587447,
-   "lining_px": 20043,
+   "cloth_px": 581647,
+   "lining_px": 25389,
    "leg_gap_px": 1042
   },
   "single_3_notch_standard": {
@@ -337,8 +337,8 @@
     "trousers": 0.989
    },
    "split_clear": true,
-   "cloth_px": 585227,
-   "lining_px": 20264,
+   "cloth_px": 578944,
+   "lining_px": 26137,
    "leg_gap_px": 1058
   },
   "single_3_notch_wide": {
@@ -350,8 +350,8 @@
     "trousers": 0.952
    },
    "split_clear": true,
-   "cloth_px": 579470,
-   "lining_px": 19454,
+   "cloth_px": 575492,
+   "lining_px": 23074,
    "leg_gap_px": 1131
   },
   "single_3_peak_slim": {
@@ -363,8 +363,8 @@
     "trousers": 0.981
    },
    "split_clear": true,
-   "cloth_px": 585915,
-   "lining_px": 20345,
+   "cloth_px": 580590,
+   "lining_px": 25318,
    "leg_gap_px": 961
   },
   "single_3_peak_standard": {
@@ -376,8 +376,8 @@
     "trousers": 0.986
    },
    "split_clear": true,
-   "cloth_px": 584564,
-   "lining_px": 21275,
+   "cloth_px": 578377,
+   "lining_px": 27042,
    "leg_gap_px": 952
   },
   "single_3_peak_wide": {
@@ -389,8 +389,8 @@
     "trousers": 0.961
    },
    "split_clear": true,
-   "cloth_px": 581360,
-   "lining_px": 19495,
+   "cloth_px": 575276,
+   "lining_px": 25188,
    "leg_gap_px": 990
   }
  }

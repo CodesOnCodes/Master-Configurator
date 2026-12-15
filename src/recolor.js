@@ -132,13 +132,20 @@ export function paint(canvas, data, fabric, tie) {
   for (let p = 0, i = 0; p < w * h; p++, i += 4) {
     const fm = m[i] / 255;
     const tm = m[i + 1] / 255;
-    if (fm > 0 && pat) {
-      const s = shade[p];
-      const j = p * 3;
-      for (let c = 0; c < 3; c++) o[i + c] = o[i + c] * (1 - fm) + toSrgb(pat[j + c] * s) * fm;
-    } else if (tm > 0 && tl) {
-      const s = shade[p];
-      for (let c = 0; c < 3; c++) o[i + c] = o[i + c] * (1 - tm) + toSrgb(tl[c] * s) * tm;
+    // where cloth and tie/lining meet, a pixel can belong partly to each (R + G <= 255): blend both
+    const doF = fm > 0 && pat;
+    const doT = tm > 0 && tl;
+    if (!doF && !doT) continue;
+    const s = shade[p];
+    const j = p * 3;
+    const wf = doF ? fm : 0;
+    const wt = doT ? tm : 0;
+    const keep = Math.max(0, 1 - wf - wt);
+    for (let c = 0; c < 3; c++) {
+      let v = o[i + c] * keep;
+      if (doF) v += toSrgb(pat[j + c] * s) * wf;
+      if (doT) v += toSrgb(tl[c] * s) * wt;
+      o[i + c] = v;
     }
   }
   canvas.getContext('2d').putImageData(out, 0, 0);

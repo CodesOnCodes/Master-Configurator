@@ -6,6 +6,7 @@ Input : a folder of images named <style>_<buttons>_<lapel>_<width>.(png|jpg|jpeg
 Output: into src/assets/ghost/
           <key>.webp       jacket + trousers on a transparent background (1600x900)
           <key>.mask.png   R = suit cloth (jacket + trousers), G = inside lining, B = edge-ring flag, A = 255
+                           (where lining meets cloth the two are soft and share the pixel: R + G = 255)
         and src/assets/ghost_report.json: alignment per image, plus the layout the page uses
         (`split`: the x where the jacket ends and the trousers begin).
 
@@ -83,6 +84,11 @@ def split_column(a):
     return (s + e) // 2
 
 
+def disk(r):
+    y, x = np.ogrid[-r:r + 1, -r:r + 1]
+    return x * x + y * y <= r * r
+
+
 def masks(rgb, split):
     """returns cloth, lining, edge (bool) and alpha (uint8)"""
     rgb = rgb.astype(np.int16)
@@ -141,9 +147,57 @@ def masks(rgb, split):
         x = (sl[1].start + sl[1].stop) / 2
         if x < split and comp.sum() > 1800 and abs(x - jcx) < 0.2 * jw:
             lining[sl] |= comp
-    # the satin's sheen shows as lighter stripes: close them into one piece, then take in its soft edge
-    lining = ndi.binary_fill_holes(ndi.binary_closing(lining, iterations=14) & inner & centre)
-    lining |= ndi.binary_dilation(lining, iterations=2) & inner & centre & (v < 0.30)
+    # Thin dark stalks (the shadow along a lapel edge, the line where the fronts overlap) are not lining:
+    # take them off before anything is filled, or the lining colour runs down the lapels.
+    lining = ndi.binary_opening(lining, structure=disk(4))
+    ll, ln = ndi.label(lining)
+    if ln:
+        sizes = ndi.sum(lining, ll, range(1, ln + 1))
+        lining = np.isin(ll, [i + 1 for i, sz in enumerate(sizes) if sz > 1800])
+    # The satin's sheen and the back-neck tape are lighter than the dark core: bridge them across each row
+    # only (sideways), so the lining never grows past the outermost dark pixel of a row, i.e. past the
+    # lapel edge. Then smooth the outline so it runs as a clean line, as a real lapel edge does.
+    lining = ndi.binary_closing(lining, structure=np.ones((1, 71), bool)) & inner & centre
+    lining = ndi.binary_fill_holes(lining)
+    # the back of the neck is lining too, a shade lighter than the satin's dark core: grow up into it
+    # through anything darker than the cloth, but only above the lining's widest row (the neck zone)
+    if lining.any():
+        rows = np.where(lining.any(axis=1))[0]
+        widths = lining.sum(axis=1)
+        neck_end = rows[0] + int(np.argmax(widths[rows[0]:rows[0] + 160]))
+        vs = ndi.gaussian_filter(v, 2.0)
+        yy = np.arange(h)[:, None] * np.ones((1, w))
+        # no wider than the opening itself at its widest row, or it runs out onto the collar
+        cols = np.where(lining[neck_end])[0]
+        span = (xx >= cols.min() - 3) & (xx <= cols.max() + 3)
+        room = inner & centre & span & (vs < 0.385) & (yy <= neck_end)
+        grown = ndi.binary_propagation(lining & room, mask=room)
+        lining |= ndi.binary_fill_holes(ndi.binary_closing(grown, structure=np.ones((1, 71), bool)) & inner & centre & span)
+        lining = ndi.binary_fill_holes(lining)
+    # A sheen stripe lying against the lapel edge leaves a dent of cloth colour in the lining. The lapel edge
+    # is a straight line, so per piece of lining, take each side's outline row by row and remove dents
+    # narrower than about 100 rows (1-D opening of the left edge, closing of the right edge: straight
+    # and V-shaped outlines come through unchanged).
+    pl_, pn_ = ndi.label(lining)
+    for i, sl in enumerate(ndi.find_objects(pl_)):
+        comp = pl_[sl] == i + 1
+        rows = np.where(comp.any(axis=1))[0]
+        left = np.array([np.argmax(comp[r]) for r in rows])
+        right = np.array([comp.shape[1] - 1 - np.argmax(comp[r][::-1]) for r in rows])
+        # (the ends, the V's tip and the top of the neck, are left as they are: there the filter would
+        # run off the end of the outline and square it off)
+        mid = slice(50, max(50, len(rows) - 50))
+        left[mid] = ndi.grey_opening(left, size=101, mode="nearest")[mid]
+        right[mid] = ndi.grey_closing(right, size=101, mode="nearest")[mid]
+        for r, a, b in zip(rows, left, right):
+            lining[sl[0].start + r, sl[1].start + a:sl[1].start + b + 1] = True
+    lining &= inner & centre
+    lining = (ndi.gaussian_filter(lining.astype(np.float32), 2.5) > 0.5) & inner & centre
+    # keep a hair inside the dark: a thin dark seam at the lapel edge reads as its shadow, a coloured one
+    # on the lapel reads as a mistake
+    lining = ndi.binary_erosion(lining, iterations=1)
+    # a soft (0..1) version of the outline, so lining and cloth blend over about two pixels
+    masks.lining_soft = np.clip(ndi.gaussian_filter(lining.astype(np.float32), 0.9), 0, 1)
 
     # ---- cloth: everything neutral that is not lining, including its folds, buttons and highlights
     cloth = inner & (s < 0.22) & (v < 0.88) & ~lining
@@ -209,7 +263,12 @@ def main():
         cloth, lining, edge, alpha = masks(a, split)
         rgb = unblend_white(a, alpha)
         Image.fromarray(np.dstack([rgb, alpha]), "RGBA").save(out / f"{key}.webp", quality=90, method=6)
-        m = np.dstack([cloth * 255, lining * 255, edge * 255, np.full(cloth.shape, 255)]).astype(np.uint8)
+        # at the lining's outline the two share each pixel (R + G = 255), so the colours meet softly
+        soft = masks.lining_soft * (cloth | lining)
+        g = np.where(lining, 255, np.round(soft * 255))
+        rch = np.where(cloth, 255 - g, 0)
+        g = np.where(cloth | lining, g, 0)
+        m = np.dstack([rch, g, edge * 255, np.full(cloth.shape, 255)]).astype(np.uint8)
         Image.fromarray(m, "RGBA").save(out / f"{key}.mask.png", optimize=True)
         info["cloth_px"], info["lining_px"] = int(cloth.sum()), int(lining.sum())
         info["leg_gap_px"] = masks.gap_px

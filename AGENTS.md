@@ -39,6 +39,8 @@ builds the images with AI.
   (`BASE_PRICE`, extras), `buildOrderSpec`.
 - `src/variants.js`: variant discovery and nearest-match.
 - `src/components/Preview.jsx`: canvas, loading, approximate badge. `src/recolor.js`: recolouring.
+- `src/styles.css`: the Maison Hardman look (dark and gold, colour and font variables at the top). Fonts (Cormorant Garamond, Jost)
+  load from Google Fonts in `index.html`; without a connection the page falls back to Georgia/system fonts.
 
 ## Status
 Done: 30 on-model front jackets (5 layouts x notch/peak x slim/standard/wide), fabric + tie recolour, pricing, order spec.

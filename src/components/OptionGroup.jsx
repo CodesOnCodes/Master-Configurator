@@ -39,7 +39,9 @@ export default function OptionGroup({ optKey, config, onChange }) {
             className={`swatch-card ${current === x.id ? 'on' : ''}`}
             onClick={() => onChange(optKey, x.id)}
           >
-            <span className="swatch-chip" style={{ background: chipBackground(x) }} />
+            <span className="swatch-chip" style={{ background: chipBackground(x) }}>
+              <span className="swatch-check" aria-hidden="true">✓</span>
+            </span>
             <span className="swatch-name">{x.label}</span>
             {tag(x.price)}
           </button>

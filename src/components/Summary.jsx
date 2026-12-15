@@ -20,7 +20,8 @@ export default function Summary({ config, onAddToCart }) {
   };
 
   return (
-    <div>
+    <div className="commission">
+      <p className="commission-head">The commission</p>
       <ul className="lines">
         {items.map((i) => (
           <li key={i.label}>

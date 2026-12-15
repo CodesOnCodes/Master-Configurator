@@ -1,8 +1,72 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import OptionGroup from './components/OptionGroup.jsx';
 import Preview from './components/Preview.jsx';
 import Summary from './components/Summary.jsx';
 import { STEPS, defaultConfig, formatPrice, normalize, priceBreakdown } from './config.js';
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** Counts smoothly from the last shown number to `value`. */
+function useTween(value, ms = 700) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    if (reducedMotion()) {
+      from.current = value;
+      setShown(value);
+      return undefined;
+    }
+    const start = performance.now();
+    const a = from.current;
+    let raf;
+    const tick = (t) => {
+      const k = Math.min(1, (t - start) / ms);
+      const cur = Math.round(a + (value - a) * (1 - Math.pow(1 - k, 3)));
+      from.current = cur;
+      setShown(cur);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, ms]);
+  return shown;
+}
+
+function Monogram({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="60" r="56" />
+      <circle cx="60" cy="60" r="50" />
+      <text x="60" y="74" textAnchor="middle">
+        MH
+      </text>
+    </svg>
+  );
+}
+
+/** Short opening curtain with the house monogram. Skipped when the visitor prefers less motion. */
+function Intro() {
+  const [phase, setPhase] = useState(() => (reducedMotion() ? 'gone' : 'in'));
+  useEffect(() => {
+    if (phase === 'gone') return undefined;
+    const a = setTimeout(() => setPhase('out'), 1700);
+    const b = setTimeout(() => setPhase('gone'), 2600);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (phase === 'gone') return null;
+  return (
+    <div className={`intro ${phase === 'out' ? 'leaving' : ''}`} aria-hidden="true">
+      <Monogram className="intro-mark" />
+      <div className="intro-word">Maison Hardman</div>
+      <div className="intro-rule" />
+      <div className="intro-sub">Bespoke tailoring · Accra</div>
+    </div>
+  );
+}
 
 export default function App({ onAddToCart }) {
   const [config, setConfig] = useState(() => normalize(defaultConfig()).config);
@@ -10,6 +74,7 @@ export default function App({ onAddToCart }) {
   const [stepIdx, setStepIdx] = useState(0);
   const step = STEPS[stepIdx];
   const { total } = priceBreakdown(config);
+  const shownTotal = useTween(total);
 
   const set = (key, value) => {
     const { config: next, changes } = normalize({ ...config, [key]: value }, key);
@@ -23,11 +88,19 @@ export default function App({ onAddToCart }) {
 
   return (
     <div className="app">
+      <Intro />
+
       <header className="topbar">
-        <span className="brand">Atelier</span>
-        <span className="tagline">Design your suit</span>
+        <span className="topbar-side">Bespoke tailoring · Accra</span>
+        <div className="brand">
+          <Monogram className="brand-mark" />
+          <div className="brand-text">
+            <span className="brand-name">Maison Hardman</span>
+            <span className="tagline">The Suit Atelier</span>
+          </div>
+        </div>
         <button
-          className="link"
+          className="link topbar-side right"
           onClick={() => {
             setConfig(normalize(defaultConfig()).config);
             setNotices([]);
@@ -52,7 +125,7 @@ export default function App({ onAddToCart }) {
                 aria-current={i === stepIdx ? 'step' : undefined}
                 onClick={() => goTo(i)}
               >
-                <span className="step-n">{i + 1}</span>
+                <span className="step-n">{ROMAN[i]}</span>
                 <span>{s.label}</span>
               </button>
             ))}
@@ -71,20 +144,27 @@ export default function App({ onAddToCart }) {
             </div>
           )}
 
-          <div className="panel-body">
+          <div className="panel-body" key={step.id}>
+            <p className="step-kicker">
+              Step {ROMAN[stepIdx]} of {ROMAN[STEPS.length - 1]}
+            </p>
             <h2 className="step-title">{step.label}</h2>
             {step.note && <p className="hint">{step.note}</p>}
             {step.id === 'review' ? (
               <Summary config={config} onAddToCart={onAddToCart} />
             ) : (
-              step.options.map((k) => <OptionGroup key={k} optKey={k} config={config} onChange={set} />)
+              step.options.map((k, i) => (
+                <div className="reveal" style={{ '--i': i }} key={k}>
+                  <OptionGroup optKey={k} config={config} onChange={set} />
+                </div>
+              ))
             )}
           </div>
 
           <footer className="panel-foot">
             <div className="foot-total">
-              <small>Total</small>
-              <strong>{formatPrice(total)}</strong>
+              <small>Your commission</small>
+              <strong>{formatPrice(shownTotal)}</strong>
             </div>
             <div className="foot-nav">
               <button className="btn" disabled={stepIdx === 0} onClick={() => goTo(stepIdx - 1)}>
@@ -99,6 +179,12 @@ export default function App({ onAddToCart }) {
           </footer>
         </section>
       </main>
+
+      <footer className="site-foot">
+        <span>Maison Hardman</span>
+        <span className="dotsep">◆</span>
+        <span>Cut to your measure, finished by hand</span>
+      </footer>
     </div>
   );
 }

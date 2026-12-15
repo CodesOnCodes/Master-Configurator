@@ -3,6 +3,7 @@ import { FABRICS, LININGS, findValue, formatPrice, priceBreakdown } from '../con
 import { paint, loadVariant } from '../recolor.js';
 import { GHOST_VARIANTS, resolveVariant } from '../variants.js';
 import layout from '../assets/ghost_report.json';
+import { swatchBackground } from '../swatch.js';
 
 // "The Garment": the suit on its own (ghost mannequin), jacket and trousers floating apart in a lit salon,
 // with a jeweller's loupe, detail points, and live cloth + lining choices.
@@ -26,12 +27,6 @@ function crops(geo) {
 const LOUPE = 190; // css px
 const MAG = 2.6;
 
-const chip = (x) =>
-  x.pattern === 'pinstripe'
-    ? `repeating-linear-gradient(90deg, ${x.color} 0 5px, ${x.stripe} 5px 6px)`
-    : x.pattern === 'check'
-      ? `repeating-linear-gradient(90deg, transparent 0 8px, ${x.stripe}99 8px 9px), repeating-linear-gradient(0deg, transparent 0 8px, ${x.stripe}99 8px 9px), ${x.color}`
-      : (x.color ?? '#8d9096');
 
 /** Where things are in this variant, measured from its own picture and mask (all fractions of the full picture). */
 function measure({ img, mask, w, h }) {
@@ -314,7 +309,7 @@ export default function Garment({ config, onChange, onClose }) {
                 aria-label={f.label}
                 title={f.label}
                 className={`rail-chip ${config.fabric === f.id ? 'on' : ''}`}
-                style={{ background: chip(f) }}
+                style={{ background: swatchBackground(f) }}
                 onClick={() => onChange('fabric', f.id)}
               />
             ))}
@@ -334,7 +329,7 @@ export default function Garment({ config, onChange, onClose }) {
                 aria-label={l.label}
                 title={l.label}
                 className={`rail-chip silk ${config.lining === l.id ? 'on' : ''}`}
-                style={{ background: l.color ?? '#17171a' }}
+                style={{ background: swatchBackground(l) }}
                 onClick={() => onChange('lining', l.id)}
               />
             ))}

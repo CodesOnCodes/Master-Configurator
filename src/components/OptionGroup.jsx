@@ -1,13 +1,8 @@
 import { OPTIONS, formatPrice, visibleValues } from '../config.js';
+import { swatchBackground } from '../swatch.js';
 
 const tag = (p) => (p ? <span className="price-tag">+{formatPrice(p)}</span> : null);
 
-const chipBackground = (x) =>
-  x.pattern === 'pinstripe'
-    ? `repeating-linear-gradient(90deg, ${x.color} 0 6px, ${x.stripe} 6px 7px)`
-    : x.pattern === 'check'
-      ? `repeating-linear-gradient(90deg, transparent 0 9px, ${x.stripe}99 9px 10px), repeating-linear-gradient(0deg, transparent 0 9px, ${x.stripe}99 9px 10px), ${x.color}`
-      : (x.color ?? '#8d9096');
 
 export default function OptionGroup({ optKey, config, onChange }) {
   const opt = OPTIONS[optKey];
@@ -39,7 +34,7 @@ export default function OptionGroup({ optKey, config, onChange }) {
             className={`swatch-card ${current === x.id ? 'on' : ''}`}
             onClick={() => onChange(optKey, x.id)}
           >
-            <span className="swatch-chip" style={{ background: chipBackground(x) }}>
+            <span className="swatch-chip" style={{ background: swatchBackground(x) }}>
               <span className="swatch-check" aria-hidden="true">✓</span>
             </span>
             <span className="swatch-name">{x.label}</span>
@@ -60,7 +55,7 @@ export default function OptionGroup({ optKey, config, onChange }) {
             aria-label={x.label}
             title={x.label}
             className={`dot ${current === x.id ? 'on' : ''}`}
-            style={{ background: chipBackground(x) }}
+            style={{ background: swatchBackground(x) }}
             onClick={() => onChange(optKey, x.id)}
           />
         ))}

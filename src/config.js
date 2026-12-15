@@ -6,21 +6,23 @@ const v = (id, label, extra = {}) => ({ id, label, price: 0, ...extra });
 export const CURRENCY = '$';
 export const BASE_PRICE = 349;
 
-// color: null means "keep the original grey of the photo"
+// color: null means "keep the original grey of the photo".
+// color = the main yarn, yarn = the second yarn woven with it (melange), as real suitings are.
+// Patterns: stripe = chalk colour; optional period (px), lineWidth (px), alpha. See src/recolor.js.
 export const FABRICS = [
   v('grey', 'Light Grey', { color: null }),
-  v('navy', 'Navy Wool', { color: '#1f2a44' }),
-  v('charcoal', 'Charcoal', { color: '#3b3f46' }),
-  v('black', 'Black', { color: '#1a1a1d', price: 30 }),
-  v('tan', 'Tan', { color: '#b79a72', price: 20 }),
-  v('burgundy', 'Burgundy', { color: '#5a1f2b', price: 35 }),
-  v('forest', 'Forest Green', { color: '#2f4a3a', price: 35 }),
-  v('grey-pin', 'Grey Pinstripe', { color: '#59606b', pattern: 'pinstripe', stripe: '#e4e7ec', price: 40 }),
-  v('navy-check', 'Navy Windowpane', { color: '#26355a', pattern: 'check', stripe: '#9fb0d8', price: 40 }),
+  v('navy', 'Navy Wool', { color: '#1d2740', yarn: '#2a3858' }),
+  v('charcoal', 'Charcoal', { color: '#383b41', yarn: '#4d5057' }),
+  v('black', 'Black', { color: '#17171a', yarn: '#232327', price: 30 }),
+  v('tan', 'Tan', { color: '#a88a66', yarn: '#917453', price: 20 }),
+  v('burgundy', 'Burgundy', { color: '#4d1f28', yarn: '#5e2a33', price: 35 }),
+  v('forest', 'Forest Green', { color: '#2a3d31', yarn: '#384c3e', price: 35 }),
+  v('grey-pin', 'Grey Pinstripe', { color: '#4c525b', yarn: '#5b616a', pattern: 'pinstripe', stripe: '#d4d7dc', price: 40 }),
+  v('navy-check', 'Navy Windowpane', { color: '#202a42', yarn: '#2b3756', pattern: 'check', stripe: '#8a9ab8', price: 40 }),
 ];
 
 export const TIES = [
-  v('red', 'Red', { color: null }),
+  v('red', 'Red', { color: null, chip: '#a01c2c' }),
   v('navy', 'Navy', { color: '#1c2c52' }),
   v('silver', 'Silver', { color: '#b8bcc4' }),
   v('black', 'Black', { color: '#16161a' }),
@@ -31,7 +33,7 @@ export const TIES = [
 // Inside lining of the jacket. Drawn in the garment (ghost mannequin) view, where the lining shows.
 // color: null keeps the lining as photographed (near-black). Prices are 0 until the owner sets them.
 export const LININGS = [
-  v('black', 'Midnight', { color: null }),
+  v('black', 'Midnight', { color: null, chip: '#17171a' }),
   v('burgundy', 'Burgundy', { color: '#6e1f2f' }),
   v('royal', 'Royal Blue', { color: '#24408e' }),
   v('emerald', 'Emerald', { color: '#1d5c46' }),

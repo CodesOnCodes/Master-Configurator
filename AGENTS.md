@@ -11,10 +11,15 @@ builds the images with AI.
 - Each jacket variant is ONE image of a model wearing a grey suit. The browser recolours the grey cloth (and the tie) in a canvas.
 - Recolouring lives in `src/recolor.js`. It keeps only the photo's light and shadow and multiplies the new colour onto it in
   linear light. Nothing is added on top, so shadows keep the colour of the cloth. Tuning knobs at the top: SHEEN, SHADOW_FLOOR,
-  MAX_SHADE, EDGE_SHADE, DEPTH.
+  MAX_SHADE, EDGE_SHADE, DEPTH, and for the cloth's look MELANGE, CLOUD, SILVER, SHADOW_GREY, DRAPE.
+- The cloth is painted as woven wool, not one flat colour: each fabric in `FABRICS` has `color` (main yarn) and `yarn`
+  (second yarn), mixed at fibre scale with faint cloudiness; highlights go slightly silvery, deep folds lose a little colour.
+  Keep fabric colours muted, as real suitings are (saturated colours are what made the old ones look fake).
 - Each variant has a mask (`<key>.mask.png`): R = suit cloth (jacket + trousers), G = tie, B = outline flag, A = 255.
   Hair, skin, shirt and shoes are NOT in the mask and must never be recoloured.
-- Patterns (pinstripe, windowpane) are drawn procedurally over the cloth. They follow shading but not body curvature (known limit).
+- Patterns (pinstripe, windowpane) are drawn procedurally as fine, soft, slightly broken chalk lines (`period`, `lineWidth`,
+  `alpha` per fabric are optional). They shift a few pixels across folds (DRAPE, from a blurred copy of the shading), but do
+  not follow the true body curvature or the lapel's angle (known limit).
 - "The garment" view (`src/components/Garment.jsx`) shows the same jackets as ghost-mannequin product photos, jacket and
   trousers floating apart, with a loupe, detail points and live cloth + lining choices. Same recolouring; there the mask's
   G channel is the inside lining (painted the way the tie is), and buttons are tonal, as on the model.
@@ -51,7 +56,8 @@ builds the images with AI.
 - `src/variants.js`: variant discovery and nearest-match.
 - `src/components/Garment.jsx`: "The garment" view (ghost mannequin). Detail points are placed from each variant's own mask.
 - `src/components/Preview.jsx`: canvas, approximate badge, zoom (wheel, click, drag, pinch; framings in `VIEWS`, chosen per step by
-  `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS`). `src/recolor.js`: recolouring.
+  `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS`). `src/recolor.js`: recolouring. `src/swatch.js`: the cloth chips
+  in the option lists and the garment view (an option with `color: null` gives its chip colour in `chip`).
 - `src/styles.css`: the Maison Hardman look (dark and gold, colour and font variables at the top). Fonts (Cormorant Garamond, Jost)
   load from Google Fonts in `index.html`; without a connection the page falls back to Georgia/system fonts.
 

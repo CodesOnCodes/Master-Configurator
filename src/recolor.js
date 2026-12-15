@@ -3,6 +3,12 @@
 // LIGHT AND SHADOW (a "shade" value per pixel) and multiply it onto the new
 // colour in linear light. Nothing is added on top, so shadows keep the hue of the
 // fabric and highlights don't wash out to white.
+//
+// On top of that the cloth is painted the way woven wool looks, not as one flat colour:
+//  - melange: each fabric is two close yarn colours (`color`, `yarn`) mixed at fibre scale, with faint cloudiness;
+//  - sheen: highlights turn slightly silvery (less saturated), deep folds lose a little colour;
+//  - stripes / windowpane are fine, soft, slightly broken chalk lines that shift with the folds
+//    (they follow a blurred copy of the photo's shading), so they drape instead of sitting on top.
 
 // Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own).
 const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*'], { eager: true, query: '?url', import: 'default' });
@@ -14,6 +20,11 @@ const SHADOW_FLOOR = 0.14; // darkest shade allowed (stops pure black patches)
 const MAX_SHADE = 1.35;    // brightest shade allowed
 const EDGE_SHADE = 0.8;    // outline pixels are never lighter than this
 const DEPTH = 1.0;         // >1 exaggerates folds, <1 flattens them
+const MELANGE = 0.55;      // how much the second yarn colour shows (0 = flat colour)
+const CLOUD = 0.035;       // faint, large-scale unevenness of the cloth (fraction of brightness)
+const SILVER = 0.4;        // how far the brightest highlights lose their colour (wool sheen)
+const SHADOW_GREY = 0.25;  // how far the deepest folds lose their colour
+const DRAPE = 6;          // how many pixels stripes and checks shift across a fold (a gentle bend, not a wobble)
 
 // sRGB <-> linear lookup tables (fast, and accurate enough)
 const TO_LIN = new Float32Array(256);
@@ -80,7 +91,8 @@ export function loadVariant(key, set = 'suits') {
       Promise.all([loadImg(urlFor(set, key, 'webp')), loadImg(urlFor(set, key, 'mask.png'))]).then(([a, b]) => {
         const img = pixels(a);
         const mask = pixels(b);
-        return { w: img.width, h: img.height, img, mask, shade: shadeMap(img, mask) };
+        const shade = shadeMap(img, mask);
+        return { w: img.width, h: img.height, img, mask, shade, soft: blur(shade, img.width, img.height, 16) };
       }),
     );
   }
@@ -88,64 +100,145 @@ export function loadVariant(key, set = 'suits') {
 }
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const patterns = new Map();
+const lin3 = (h) => hex(h).map((v) => TO_LIN[v]);
 
-/** Fabric colour/pattern as linear-light RGB, one triplet per pixel. */
-function patternLinear(w, h, f) {
-  const id = `${f.id}-${w}x${h}`;
-  if (!patterns.has(id)) {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const x = c.getContext('2d', { willReadFrequently: true });
-    x.fillStyle = f.color;
-    x.fillRect(0, 0, w, h);
-    x.fillStyle = f.stripe;
-    x.globalAlpha = 0.5;
-    if (f.pattern === 'pinstripe') for (let px = 6; px < w; px += 11) x.fillRect(px, 0, 1.1, h);
-    if (f.pattern === 'check') {
-      for (let px = 20; px < w; px += 58) x.fillRect(px, 0, 1.4, h);
-      for (let py = 20; py < h; py += 58) x.fillRect(0, py, w, 1.4);
+/** Box blur (3 passes ~ gaussian) of a float map. Used to let patterns follow the folds. */
+function blur(src, w, h, r) {
+  let a = Float32Array.from(src, (v) => v || 1);
+  let b = new Float32Array(a.length);
+  const k = 1 / (2 * r + 1);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < h; y++) { // rows
+      const o = y * w;
+      let acc = 0;
+      for (let x = -r; x <= r; x++) acc += a[o + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) {
+        b[o + x] = acc * k;
+        acc += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)];
+      }
     }
-    const d = x.getImageData(0, 0, w, h).data;
-    const lin = new Float32Array(w * h * 3);
-    for (let p = 0, i = 0, j = 0; p < w * h; p++, i += 4, j += 3) {
-      lin[j] = TO_LIN[d[i]];
-      lin[j + 1] = TO_LIN[d[i + 1]];
-      lin[j + 2] = TO_LIN[d[i + 2]];
+    for (let x = 0; x < w; x++) { // columns
+      let acc = 0;
+      for (let y = -r; y <= r; y++) acc += b[Math.min(h - 1, Math.max(0, y)) * w + x];
+      for (let y = 0; y < h; y++) {
+        a[y * w + x] = acc * k;
+        acc += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x];
+      }
     }
-    patterns.set(id, lin);
   }
-  return patterns.get(id);
+  return a;
+}
+
+// Tileable noise, made once. FINE: per-fibre speckle, stretched a little along a 45-degree twill.
+// CLOUDS: smooth, large-scale unevenness. Both 256x256, values about -1..1.
+const N = 256;
+let FINE, CLOUDS;
+function noise() {
+  if (FINE) return;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  const white = Float32Array.from({ length: N * N }, rnd);
+  FINE = new Float32Array(N * N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const at = (dx, dy) => white[((y + dy + N) % N) * N + ((x + dx + N) % N)];
+      FINE[y * N + x] = 0.5 * at(0, 0) + 0.3 * at(1, -1) + 0.2 * at(-1, 1); // twill: along the diagonal
+    }
+  // clouds: value noise from a coarse 16x16 grid, smoothly interpolated, two octaves
+  CLOUDS = new Float32Array(N * N);
+  for (const [cell, amp] of [[32, 0.7], [11, 0.3]]) {
+    const g = Math.ceil(N / cell);
+    const grid = Float32Array.from({ length: g * g }, rnd);
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy);
+        const tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+        const v = (i, j) => grid[((iy + j) % g) * g + ((ix + i) % g)];
+        const top = v(0, 0) + (v(1, 0) - v(0, 0)) * sx, bot = v(0, 1) + (v(1, 1) - v(0, 1)) * sx;
+        CLOUDS[y * N + x] += amp * (top + (bot - top) * sy);
+      }
+  }
+}
+
+/** The cloth as a small model: two yarn colours, an optional chalk pattern, all in linear light. */
+function fabricModel(f) {
+  const a = lin3(f.color);
+  // without a given second yarn, use a slightly lighter, greyer one (as most worsteds are woven)
+  const b = f.yarn ? lin3(f.yarn) : a.map((v, i) => v * 1.25 + (a[0] * 0.21 + a[1] * 0.72 + a[2] * 0.07 - v) * 0.3);
+  const m = {
+    a, b,
+    pattern: f.pattern || null,
+    chalk: f.stripe ? lin3(f.stripe) : null,
+    period: f.period || (f.pattern === 'check' ? 62 : 12), // pixels on the 1024x1536 model: about 1.5 cm / 8 cm
+    width: f.lineWidth || (f.pattern === 'check' ? 0.8 : 0.6), // line width in pixels (sub-pixel = fine yarn)
+    alpha: f.alpha ?? (f.pattern === 'check' ? 0.24 : 0.3), // how strongly a line shows where fully covered
+  };
+  return m;
+}
+
+// coverage (0..1) of a line `width` px wide, repeating every `period` px, at position t
+function line(t, period, width) {
+  let d = t % period;
+  if (d < 0) d += period;
+  d = Math.min(d, period - d);
+  const c = width / 2 + 0.5 - d;
+  return c <= 0 ? 0 : c >= 1 ? 1 : c;
 }
 
 export function paint(canvas, data, fabric, tie) {
-  const { w, h, img, mask, shade } = data;
+  const { w, h, img, mask, shade, soft } = data;
   canvas.width = w;
   canvas.height = h;
   const out = new ImageData(new Uint8ClampedArray(img.data), w, h);
   const o = out.data;
   const m = mask.data;
-  const pat = fabric.color ? patternLinear(w, h, fabric) : null;
-  const tl = tie.color ? hex(tie.color).map((v) => TO_LIN[v]) : null;
+  noise();
+  const fab = fabric.color ? fabricModel(fabric) : null;
+  const tl = tie.color ? lin3(tie.color) : null;
+  const col = [0, 0, 0];
 
   for (let p = 0, i = 0; p < w * h; p++, i += 4) {
     const fm = m[i] / 255;
     const tm = m[i + 1] / 255;
     // where cloth and tie/lining meet, a pixel can belong partly to each (R + G <= 255): blend both
-    const doF = fm > 0 && pat;
+    const doF = fm > 0 && fab;
     const doT = tm > 0 && tl;
     if (!doF && !doT) continue;
     const s = shade[p];
-    const j = p * 3;
     const wf = doF ? fm : 0;
     const wt = doT ? tm : 0;
     const keep = Math.max(0, 1 - wf - wt);
-    for (let c = 0; c < 3; c++) {
-      let v = o[i + c] * keep;
-      if (doF) v += toSrgb(pat[j + c] * s) * wf;
-      if (doT) v += toSrgb(tl[c] * s) * wt;
-      o[i + c] = v;
+    if (doF) {
+      const x = p % w, y = (p / w) | 0;
+      const ni = (y & (N - 1)) * N + (x & (N - 1));
+      // melange: mix the two yarns per fibre, plus faint cloudiness
+      const t = 0.5 + 0.5 * FINE[ni] * 1.6;
+      const mix = MELANGE * (t < 0 ? 0 : t > 1 ? 1 : t);
+      const cloud = 1 + CLOUD * CLOUDS[((y >> 1) & (N - 1)) * N + ((x >> 1) & (N - 1))];
+      for (let c = 0; c < 3; c++) col[c] = (fab.a[c] + (fab.b[c] - fab.a[c]) * mix) * cloud;
+      // chalk lines, shifted across folds so they drape with the cloth
+      if (fab.pattern) {
+        const shift = (soft[p] - 1) * DRAPE;
+        let cov = line(x + shift, fab.period, fab.width);
+        if (fab.pattern === 'check') cov = Math.max(cov, line(y - shift * 0.6, fab.period, fab.width));
+        if (cov > 0) {
+          // a chalk line is a yarn, not paint: it breaks up a little along its length
+          const broken = 0.72 + 0.28 * CLOUDS[((y * 3) & (N - 1)) * N + (((x / fab.period) | 0) * 37 & (N - 1))];
+          const a = fab.alpha * cov * broken;
+          for (let c = 0; c < 3; c++) col[c] += (fab.chalk[c] - col[c]) * a;
+        }
+      }
+      // light: multiply, then let highlights go silvery and the deepest folds lose some colour
+      let r = col[0] * s, g = col[1] * s, b = col[2] * s;
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      let grey = s > 1 ? Math.min(1, (s - 1) / 0.35) * SILVER : s < 0.5 ? ((0.5 - s) / 0.5) * SHADOW_GREY : 0;
+      if (grey > 0) { r += (lum - r) * grey; g += (lum - g) * grey; b += (lum - b) * grey; }
+      o[i] = o[i] * keep + toSrgb(r) * wf;
+      o[i + 1] = o[i + 1] * keep + toSrgb(g) * wf;
+      o[i + 2] = o[i + 2] * keep + toSrgb(b) * wf;
+      if (doT) for (let c = 0; c < 3; c++) o[i + c] += toSrgb(tl[c] * s) * wt;
+    } else {
+      for (let c = 0; c < 3; c++) o[i + c] = o[i + c] * keep + toSrgb(tl[c] * s) * wt;
     }
   }
   canvas.getContext('2d').putImageData(out, 0, 0);

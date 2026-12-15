@@ -89,6 +89,63 @@ def disk(r):
     return x * x + y * y <= r * r
 
 
+def trouser_outline(fg, v, side):
+    """Clean the trousers' outline (the `side` part of fg) and return the new fg.
+
+    1. The pale-backdrop flood bites into the trousers' lit outer edge, leaving a ragged, chopped outline.
+       A closing fills those small bites back in, but only with pixels that are cloth-dark (the white
+       backdrop never comes back); an opening then trims small spikes.
+    2. High up between the legs the backdrop is shaded as dark as the cloth, so a wedge of it is kept and
+       gets painted. Below it the gap is found; its two sides are the legs' straight inner edges. They are
+       extended upward as straight lines to where they meet (the crotch) and the triangle between them is
+       cleared.
+    """
+    t = fg & side
+    closed = ndi.binary_closing(t, structure=disk(5)) & side
+    t |= closed & ~t & (v < 0.62)
+    t = ndi.binary_opening(t, structure=disk(2))
+    t = ndi.binary_fill_holes(t)  # no pinholes; the leg gap is open at the hem, so it stays
+
+    # the gap: background columns between the legs, i.e. rows where the trousers come in two runs
+    h, w = t.shape
+    rows = np.where(t.any(axis=1))[0]
+    gl, gr, gy = [], [], []
+    for y in rows:
+        xs = np.where(t[y])[0]
+        jumps = np.where(np.diff(xs) > 1)[0]
+        if len(jumps) == 1:  # exactly two legs
+            gl.append(xs[jumps[0]] + 1)
+            gr.append(xs[jumps[0] + 1] - 1)
+            gy.append(y)
+    trouser_tri = 0
+    if len(gy) > 60:
+        gy, gl, gr = np.array(gy), np.array(gl), np.array(gr)
+        # the leg gap is the longest unbroken stretch of two-leg rows (the waistband's top row can also split
+        # in two, between the belt loops, and the legs can touch near the hem)
+        cuts = np.concatenate([[0], np.where(np.diff(gy) > 1)[0] + 1, [len(gy)]])
+        k = int(np.argmax(np.diff(cuts)))
+        gy, gl, gr = gy[cuts[k]:cuts[k + 1]], gl[cuts[k]:cuts[k + 1]], gr[cuts[k]:cuts[k + 1]]
+        top = gy.min()
+        # fit each inner edge on the clean part of the gap: from a little below its top, 160 rows down
+        sel = (gy > top + 12) & (gy < top + 170)
+        if sel.sum() > 30:
+            al = np.polyfit(gy[sel], gl[sel], 1)
+            ar = np.polyfit(gy[sel], gr[sel], 1)
+            if abs(al[0] - ar[0]) > 1e-3:
+                apex = (ar[1] - al[1]) / (al[0] - ar[0])  # where the two edges meet
+                apex = max(apex, top - 140)  # never more than a short way above the visible gap
+                # down to a little below the gap's top too: backdrop blobs can cling to an inner edge there
+                for y in range(int(np.ceil(apex)), top + 41):
+                    a = np.polyval(al, y) + 1  # stay a pixel inside the backdrop on each side
+                    b = np.polyval(ar, y) - 1
+                    if b >= a:
+                        lo, hi = int(np.ceil(a)), int(np.floor(b))
+                        trouser_tri += int(t[y, lo:hi + 1].sum())
+                        t[y, lo:hi + 1] = False
+    trouser_outline.crotch_px = trouser_tri
+    return (fg & ~side) | t
+
+
 def masks(rgb, split):
     """returns cloth, lining, edge (bool) and alpha (uint8)"""
     rgb = rgb.astype(np.int16)
@@ -121,11 +178,15 @@ def masks(rgb, split):
     seed = lighter & ndi.binary_dilation(~fg, iterations=1)
     gap = ndi.binary_propagation(seed, mask=lighter)
     fg &= ~gap
+    fg = trouser_outline(fg, mx0 / 255.0, xx >= split)
     fg = ndi.binary_opening(fg, iterations=1)
     ring = fg & ndi.binary_dilation(~fg, iterations=2)
     alpha = np.where(fg, 255, 0).astype(np.float32)
     alpha[ring] = np.clip(dist[ring] / 40.0, 0.35, 1.0) * 255
     alpha = np.asarray(Image.fromarray(alpha.astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6)))
+    # an anti-aliased outline: the page shows these pictures enlarged, where a hard cut-out edge steps
+    soft = np.clip((ndi.gaussian_filter(fg.astype(np.float32), 1.1) - 0.5) * 2.2 + 0.5, 0, 1) * 255
+    alpha = np.minimum(alpha.astype(np.float32), soft).astype(np.uint8)
 
     r, g, b = [rgb[..., i].astype(np.float32) for i in range(3)]
     mx, mn = np.maximum.reduce([r, g, b]), np.minimum.reduce([r, g, b])
@@ -209,6 +270,10 @@ def masks(rgb, split):
         cloth = np.isin(cl, [i + 1 for i, sz in enumerate(sizes) if sz > 1500])
     # the outer soft edge belongs to the cloth as well (flagged, so the browser does not brighten it)
     cloth |= ring & ndi.binary_dilation(cloth, iterations=3) & ~lining
+    # the trousers have nothing on them that keeps its own colour (no lining shows): every visible pixel is
+    # cloth, so no pale edge pixel is left unpainted
+    trouser_side = xx >= split
+    cloth |= fg & trouser_side & ~lining
     edge = ring & cloth
     masks.gap_px = int(gap.sum())
     return cloth, lining, edge, alpha
@@ -272,10 +337,11 @@ def main():
         Image.fromarray(m, "RGBA").save(out / f"{key}.mask.png", optimize=True)
         info["cloth_px"], info["lining_px"] = int(cloth.sum()), int(lining.sum())
         info["leg_gap_px"] = masks.gap_px
+        info["crotch_px"] = trouser_outline.crotch_px
         variants[key] = info
         warn = "" if info["split_clear"] else "   <-- garments cross the split line"
         print(f"{key:28s} scale {info['scale']:.3f} d=({info['dx']},{info['dy']}) overlap {info['overlap']} "
-              f"cloth {info['cloth_px']} lining {info['lining_px']} leg-gap {info['leg_gap_px']}{warn}")
+              f"cloth {info['cloth_px']} lining {info['lining_px']} leg-gap {info['leg_gap_px']} crotch {info['crotch_px']}{warn}")
     report = dict(width=W, height=H, split=int(split), variants=dict(sorted(variants.items())))
     report_path.write_text(json.dumps(report, indent=1))
     print(f"\n{len(variants)} variants in {out}  (split at x={split})")

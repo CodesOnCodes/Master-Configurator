@@ -12,9 +12,10 @@
     "trousers": 0.978
    },
    "split_clear": true,
-   "cloth_px": 589099,
+   "cloth_px": 588691,
    "lining_px": 17281,
-   "leg_gap_px": 826
+   "leg_gap_px": 826,
+   "crotch_px": 431
   },
   "double_4_notch_standard": {
    "scale": 0.9544,
@@ -25,9 +26,10 @@
     "trousers": 0.982
    },
    "split_clear": true,
-   "cloth_px": 590927,
+   "cloth_px": 590526,
    "lining_px": 15309,
-   "leg_gap_px": 938
+   "leg_gap_px": 938,
+   "crotch_px": 451
   },
   "double_4_notch_wide": {
    "scale": 0.9544,
@@ -38,9 +40,10 @@
     "trousers": 0.978
    },
    "split_clear": true,
-   "cloth_px": 591284,
+   "cloth_px": 590868,
    "lining_px": 15119,
-   "leg_gap_px": 882
+   "leg_gap_px": 882,
+   "crotch_px": 444
   },
   "double_4_peak_slim": {
    "scale": 0.9522,
@@ -51,9 +54,10 @@
     "trousers": 0.969
    },
    "split_clear": true,
-   "cloth_px": 590435,
+   "cloth_px": 590004,
    "lining_px": 14901,
-   "leg_gap_px": 937
+   "leg_gap_px": 937,
+   "crotch_px": 467
   },
   "double_4_peak_standard": {
    "scale": 0.9544,
@@ -64,9 +68,10 @@
     "trousers": 0.977
    },
    "split_clear": true,
-   "cloth_px": 593197,
+   "cloth_px": 592845,
    "lining_px": 15107,
-   "leg_gap_px": 869
+   "leg_gap_px": 869,
+   "crotch_px": 388
   },
   "double_4_peak_wide": {
    "scale": 0.9556,
@@ -77,9 +82,10 @@
     "trousers": 0.976
    },
    "split_clear": true,
-   "cloth_px": 594083,
+   "cloth_px": 593663,
    "lining_px": 15102,
-   "leg_gap_px": 818
+   "leg_gap_px": 818,
+   "crotch_px": 455
   },
   "double_6_notch_slim": {
    "scale": 0.9544,
@@ -90,9 +96,10 @@
     "trousers": 0.98
    },
    "split_clear": true,
-   "cloth_px": 590955,
+   "cloth_px": 590506,
    "lining_px": 17831,
-   "leg_gap_px": 955
+   "leg_gap_px": 955,
+   "crotch_px": 491
   },
   "double_6_notch_standard": {
    "scale": 0.951,
@@ -103,9 +110,10 @@
     "trousers": 0.977
    },
    "split_clear": true,
-   "cloth_px": 589138,
+   "cloth_px": 588730,
    "lining_px": 14503,
-   "leg_gap_px": 1260
+   "leg_gap_px": 1260,
+   "crotch_px": 469
   },
   "double_6_notch_wide": {
    "scale": 0.9544,
@@ -116,9 +124,10 @@
     "trousers": 0.979
    },
    "split_clear": true,
-   "cloth_px": 590074,
+   "cloth_px": 589617,
    "lining_px": 16026,
-   "leg_gap_px": 1065
+   "leg_gap_px": 1065,
+   "crotch_px": 495
   },
   "double_6_peak_slim": {
    "scale": 0.9522,
@@ -129,9 +138,10 @@
     "trousers": 0.979
    },
    "split_clear": true,
-   "cloth_px": 587452,
+   "cloth_px": 587038,
    "lining_px": 17117,
-   "leg_gap_px": 1149
+   "leg_gap_px": 1149,
+   "crotch_px": 463
   },
   "double_6_peak_standard": {
    "scale": 0.9522,
@@ -142,9 +152,10 @@
     "trousers": 0.982
    },
    "split_clear": true,
-   "cloth_px": 591145,
+   "cloth_px": 590768,
    "lining_px": 15487,
-   "leg_gap_px": 1070
+   "leg_gap_px": 1070,
+   "crotch_px": 416
   },
   "double_6_peak_wide": {
    "scale": 0.9556,
@@ -155,9 +166,10 @@
     "trousers": 0.979
    },
    "split_clear": true,
-   "cloth_px": 593150,
+   "cloth_px": 592744,
    "lining_px": 14932,
-   "leg_gap_px": 1106
+   "leg_gap_px": 1106,
+   "crotch_px": 465
   },
   "single_1_notch_slim": {
    "scale": 0.959,
@@ -168,9 +180,10 @@
     "trousers": 0.985
    },
    "split_clear": true,
-   "cloth_px": 573545,
+   "cloth_px": 573144,
    "lining_px": 34757,
-   "leg_gap_px": 885
+   "leg_gap_px": 885,
+   "crotch_px": 453
   },
   "single_1_notch_standard": {
    "scale": 0.9567,
@@ -181,9 +194,10 @@
     "trousers": 0.989
    },
    "split_clear": true,
-   "cloth_px": 575223,
+   "cloth_px": 574755,
    "lining_px": 32700,
-   "leg_gap_px": 934
+   "leg_gap_px": 934,
+   "crotch_px": 525
   },
   "single_1_notch_wide": {
    "scale": 0.9579,
@@ -194,9 +208,10 @@
     "trousers": 0.988
    },
    "split_clear": true,
-   "cloth_px": 577438,
+   "cloth_px": 576943,
    "lining_px": 31517,
-   "leg_gap_px": 916
+   "leg_gap_px": 916,
+   "crotch_px": 543
   },
   "single_1_peak_slim": {
    "scale": 0.959,
@@ -207,9 +222,10 @@
     "trousers": 0.982
    },
    "split_clear": true,
-   "cloth_px": 573910,
+   "cloth_px": 573531,
    "lining_px": 32907,
-   "leg_gap_px": 863
+   "leg_gap_px": 863,
+   "crotch_px": 433
   },
   "single_1_peak_standard": {
    "scale": 0.959,
@@ -220,9 +236,10 @@
     "trousers": 0.987
    },
    "split_clear": true,
-   "cloth_px": 577804,
+   "cloth_px": 577394,
    "lining_px": 32360,
-   "leg_gap_px": 863
+   "leg_gap_px": 863,
+   "crotch_px": 446
   },
   "single_1_peak_wide": {
    "scale": 0.959,
@@ -233,9 +250,10 @@
     "trousers": 0.984
    },
    "split_clear": true,
-   "cloth_px": 578634,
+   "cloth_px": 578235,
    "lining_px": 31588,
-   "leg_gap_px": 860
+   "leg_gap_px": 860,
+   "crotch_px": 458
   },
   "single_2_notch_slim": {
    "scale": 0.9556,
@@ -246,9 +264,10 @@
     "trousers": 0.993
    },
    "split_clear": true,
-   "cloth_px": 572086,
+   "cloth_px": 571713,
    "lining_px": 31774,
-   "leg_gap_px": 1069
+   "leg_gap_px": 1069,
+   "crotch_px": 516
   },
   "single_2_notch_standard": {
    "scale": 1.1905,
@@ -259,9 +278,10 @@
     "trousers": 1.0
    },
    "split_clear": true,
-   "cloth_px": 575814,
+   "cloth_px": 575511,
    "lining_px": 30721,
-   "leg_gap_px": 1379
+   "leg_gap_px": 1379,
+   "crotch_px": 540
   },
   "single_2_notch_wide": {
    "scale": 0.9533,
@@ -272,9 +292,10 @@
     "trousers": 0.982
    },
    "split_clear": true,
-   "cloth_px": 573981,
+   "cloth_px": 573524,
    "lining_px": 29762,
-   "leg_gap_px": 988
+   "leg_gap_px": 988,
+   "crotch_px": 524
   },
   "single_2_peak_slim": {
    "scale": 0.9556,
@@ -285,9 +306,10 @@
     "trousers": 0.983
    },
    "split_clear": true,
-   "cloth_px": 574592,
+   "cloth_px": 574103,
    "lining_px": 31888,
-   "leg_gap_px": 895
+   "leg_gap_px": 895,
+   "crotch_px": 530
   },
   "single_2_peak_standard": {
    "scale": 0.951,
@@ -298,9 +320,10 @@
     "trousers": 0.97
    },
    "split_clear": true,
-   "cloth_px": 571656,
+   "cloth_px": 571084,
    "lining_px": 31131,
-   "leg_gap_px": 1071
+   "leg_gap_px": 1071,
+   "crotch_px": 623
   },
   "single_2_peak_wide": {
    "scale": 0.9499,
@@ -311,9 +334,10 @@
     "trousers": 0.959
    },
    "split_clear": true,
-   "cloth_px": 571163,
+   "cloth_px": 570477,
    "lining_px": 29761,
-   "leg_gap_px": 1271
+   "leg_gap_px": 1271,
+   "crotch_px": 782
   },
   "single_3_notch_slim": {
    "scale": 0.9567,
@@ -324,9 +348,10 @@
     "trousers": 0.981
    },
    "split_clear": true,
-   "cloth_px": 581647,
+   "cloth_px": 581170,
    "lining_px": 25389,
-   "leg_gap_px": 1042
+   "leg_gap_px": 1042,
+   "crotch_px": 516
   },
   "single_3_notch_standard": {
    "scale": 0.9556,
@@ -337,9 +362,10 @@
     "trousers": 0.989
    },
    "split_clear": true,
-   "cloth_px": 578944,
+   "cloth_px": 578554,
    "lining_px": 26137,
-   "leg_gap_px": 1058
+   "leg_gap_px": 1058,
+   "crotch_px": 430
   },
   "single_3_notch_wide": {
    "scale": 0.9465,
@@ -350,9 +376,10 @@
     "trousers": 0.952
    },
    "split_clear": true,
-   "cloth_px": 575492,
+   "cloth_px": 575094,
    "lining_px": 23074,
-   "leg_gap_px": 1131
+   "leg_gap_px": 1131,
+   "crotch_px": 426
   },
   "single_3_peak_slim": {
    "scale": 0.9567,
@@ -363,9 +390,10 @@
     "trousers": 0.981
    },
    "split_clear": true,
-   "cloth_px": 580590,
+   "cloth_px": 580146,
    "lining_px": 25318,
-   "leg_gap_px": 961
+   "leg_gap_px": 961,
+   "crotch_px": 482
   },
   "single_3_peak_standard": {
    "scale": 0.9556,
@@ -376,9 +404,10 @@
     "trousers": 0.986
    },
    "split_clear": true,
-   "cloth_px": 578377,
+   "cloth_px": 578012,
    "lining_px": 27042,
-   "leg_gap_px": 952
+   "leg_gap_px": 952,
+   "crotch_px": 411
   },
   "single_3_peak_wide": {
    "scale": 0.9487,
@@ -389,9 +418,10 @@
     "trousers": 0.961
    },
    "split_clear": true,
-   "cloth_px": 575276,
+   "cloth_px": 574795,
    "lining_px": 25188,
-   "leg_gap_px": 990
+   "leg_gap_px": 990,
+   "crotch_px": 524
   }
  }
 }

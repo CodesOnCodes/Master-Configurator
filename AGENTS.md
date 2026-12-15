@@ -42,7 +42,9 @@ builds the images with AI.
   Mask: R = cloth (jacket + trousers, buttons included), G = lining, B = outline flag, A = 255 (where lining
   meets cloth, R and G are soft and add up to 255, so the two colours blend over about two pixels; `paint` in `recolor.js` handles
   that). The master is again
-  `single_2_notch_standard`; `tools/process_ghost.py` aligns to it, removes the backdrop and its drop shadow, and writes
+  `single_2_notch_standard`; `tools/process_ghost.py` aligns to it, removes the backdrop and its drop shadow,
+  cleans the trousers (smooth outline; the shaded backdrop between the legs is cleared up to the crotch, found by extending
+  the legs' straight inner edges; every trouser pixel is cloth), gives the outline an anti-aliased edge, and writes
   `src/assets/ghost_report.json` (alignment per image and `split`, the x between jacket and trousers, which the page uses).
   Run:  `npm run ghost -- "<folder of raw ghost images>"`  (`--only`, `--clean`). The raw images may come back at another
   size than the master (they did: 1674x940 vs 1344x756); the tool handles that.

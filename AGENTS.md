@@ -15,6 +15,9 @@ builds the images with AI.
 - Each variant has a mask (`<key>.mask.png`): R = suit cloth (jacket + trousers), G = tie, B = outline flag, A = 255.
   Hair, skin, shirt and shoes are NOT in the mask and must never be recoloured.
 - Patterns (pinstripe, windowpane) are drawn procedurally over the cloth. They follow shading but not body curvature (known limit).
+- "The garment" view (`src/components/Garment.jsx`) shows the same jackets as ghost-mannequin product photos, jacket and
+  trousers floating apart, with a loupe, detail points and live cloth + lining choices. Same recolouring; there the mask's
+  G channel is the inside lining (painted the way the tie is), and buttons are tonal, as on the model.
 
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.
@@ -29,6 +32,12 @@ builds the images with AI.
   Each prompt names its parent image. Use one AI tool for a whole chain. A failed image is never used as a parent.
   Count buttons and check the lapel by eye every time (AI often gets this wrong).
 - Cloth stays mid-grey in every master image. Colours come from code, never from the images.
+- Ghost-mannequin set: same 30 keys in `src/assets/ghost/` (webp + mask, canvas 1600x900, jacket left, trousers right).
+  Mask: R = cloth (jacket + trousers, buttons included), G = lining, B = outline flag, A = 255. The master is again
+  `single_2_notch_standard`; `tools/process_ghost.py` aligns to it, removes the backdrop and its drop shadow, and writes
+  `src/assets/ghost_report.json` (alignment per image and `split`, the x between jacket and trousers, which the page uses).
+  Run:  `npm run ghost -- "<folder of raw ghost images>"`  (`--only`, `--clean`). The raw images may come back at another
+  size than the master (they did: 1674x940 vs 1344x756); the tool handles that.
 
 ## Commands
 - `npm install`, then `npm run dev` (http://localhost:5173)
@@ -38,6 +47,7 @@ builds the images with AI.
 - `src/config.js`: options, steps, rules (for example buttons hidden by style, waistcoat disabled with double-breasted), prices
   (`BASE_PRICE`, extras), `buildOrderSpec`.
 - `src/variants.js`: variant discovery and nearest-match.
+- `src/components/Garment.jsx`: "The garment" view (ghost mannequin). Detail points are placed from each variant's own mask.
 - `src/components/Preview.jsx`: canvas, approximate badge, zoom (wheel, click, drag, pinch; framings in `VIEWS`, chosen per step by
   `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS`). `src/recolor.js`: recolouring.
 - `src/styles.css`: the Maison Hardman look (dark and gold, colour and font variables at the top). Fonts (Cormorant Garamond, Jost)
@@ -45,11 +55,13 @@ builds the images with AI.
 
 ## Status
 Done: 30 on-model front jackets (5 layouts x notch/peak x slim/standard/wide), fabric + tie recolour, pricing, order spec.
+30 ghost-mannequin product views (same keys) in "The garment" view, with a lining choice (7 colours, all priced 0 until the
+owner sets prices in `LININGS` in `src/config.js`; the lining is in the order spec).
 Known issues: the five `peak_slim` images look too like `notch_slim` (redo with a firmer prompt); faint leftover notch mark on some
 peak lapels; thin pink specks at the tie edge when the tie is white/black.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - trouser variants (slim, pleated, cuff), jacket pocket styles, on-model back view (vents, trouser back), waistcoat,
-  inside/lining view, shirt collars, other skin-tone models (head/hands layer), ghost-mannequin product view.
+  inside/lining view (beyond the lining that shows at the front), shirt collars, other skin-tone models (head/hands layer).
 - Later: order backend or admin sheet for the tailor, payments (Paystack/Flutterwave/Stripe), WhatsApp order option, hosting (Vercel),
   sizing guide, licence check on commercial use of AI-generated images.
 

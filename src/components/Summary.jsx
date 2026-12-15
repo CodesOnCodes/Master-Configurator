@@ -38,7 +38,7 @@ export default function Summary({ config, onAddToCart }) {
       <dl className="spec">
         <dt>Jacket</dt>
         <dd>
-          {spec.jacket.style}, {spec.jacket.buttons}, {spec.jacket.lapel.toLowerCase()} lapel ({spec.jacket.lapelWidth.toLowerCase()})
+          {spec.jacket.style}, {spec.jacket.buttons}, {spec.jacket.lapel.toLowerCase()} lapel ({spec.jacket.lapelWidth.toLowerCase()}), {spec.jacket.lining.toLowerCase()} lining
         </dd>
         <dt>Trousers</dt>
         <dd>

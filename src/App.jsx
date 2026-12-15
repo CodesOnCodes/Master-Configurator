@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import OptionGroup from './components/OptionGroup.jsx';
+import Garment from './components/Garment.jsx';
 import Preview from './components/Preview.jsx';
 import Summary from './components/Summary.jsx';
 import { STEPS, defaultConfig, formatPrice, normalize, priceBreakdown } from './config.js';
@@ -74,6 +75,7 @@ export default function App({ onAddToCart }) {
   const [config, setConfig] = useState(() => normalize(defaultConfig()).config);
   const [notices, setNotices] = useState([]);
   const [stepIdx, setStepIdx] = useState(0);
+  const [showGarment, setShowGarment] = useState(false);
   const step = STEPS[stepIdx];
   const { total } = priceBreakdown(config);
   const shownTotal = useTween(total);
@@ -115,7 +117,7 @@ export default function App({ onAddToCart }) {
 
       <main className="layout">
         <section className="stage" aria-label="Preview">
-          <Preview config={config} focus={STEP_FOCUS[step.id] ?? 'full'} />
+          <Preview config={config} focus={STEP_FOCUS[step.id] ?? 'full'} onShowGarment={() => setShowGarment(true)} />
         </section>
 
         <section className="panel" aria-label="Options">
@@ -158,6 +160,11 @@ export default function App({ onAddToCart }) {
               step.options.map((k, i) => (
                 <div className="reveal" style={{ '--i': i }} key={k}>
                   <OptionGroup optKey={k} config={config} onChange={set} />
+                  {k === 'lining' && (
+                    <button type="button" className="garment-link" onClick={() => setShowGarment(true)}>
+                      The lining shows in the garment view <span aria-hidden="true">→</span>
+                    </button>
+                  )}
                 </div>
               ))
             )}
@@ -181,6 +188,8 @@ export default function App({ onAddToCart }) {
           </footer>
         </section>
       </main>
+
+      {showGarment && <Garment config={config} onChange={set} onClose={() => setShowGarment(false)} />}
 
       <footer className="site-foot">
         <span>Maison Hardman</span>

@@ -28,6 +28,18 @@ export const TIES = [
   v('gold', 'Gold', { color: '#b08d3c' }),
 ];
 
+// Inside lining of the jacket. Drawn in the garment (ghost mannequin) view, where the lining shows.
+// color: null keeps the lining as photographed (near-black). Prices are 0 until the owner sets them.
+export const LININGS = [
+  v('black', 'Midnight', { color: null }),
+  v('burgundy', 'Burgundy', { color: '#6e1f2f' }),
+  v('royal', 'Royal Blue', { color: '#24408e' }),
+  v('emerald', 'Emerald', { color: '#1d5c46' }),
+  v('gold', 'Champagne', { color: '#c2a066' }),
+  v('plum', 'Plum', { color: '#4b2346' }),
+  v('silver', 'Silver', { color: '#a3a8b0' }),
+];
+
 const sizes = (list) => list.map((s) => v(String(s), String(s)));
 
 // Order matters: an option may depend on any option above it.
@@ -68,6 +80,7 @@ export const OPTIONS = {
     values: [v('slim', 'Slim'), v('standard', 'Standard'), v('wide', 'Wide')],
   },
   tie: { label: 'Tie', type: 'color', default: 'red', preview: true, values: TIES },
+  lining: { label: 'Lining', type: 'color', default: 'black', preview: true, values: LININGS },
 
   fit: { label: 'Trouser fit', type: 'choice', default: 'regular', values: [v('slim', 'Slim'), v('regular', 'Regular')] },
   pleats: { label: 'Pleats', type: 'choice', default: 'none', values: [v('none', 'Flat front'), v('single', 'Single pleat')] },
@@ -97,7 +110,7 @@ export const OPTIONS = {
 
 export const STEPS = [
   { id: 'fabric', label: 'Fabric', options: ['fabric'] },
-  { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'lapel', 'lapelWidth'] },
+  { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'lapel', 'lapelWidth', 'lining'] },
   { id: 'styling', label: 'Tie', options: ['tie'] },
   { id: 'trousers', label: 'Trousers', options: ['fit', 'pleats', 'cuffs', 'vest'], note: 'These choices are saved with the order but not drawn in the preview yet.' },
   { id: 'size', label: 'Size', options: ['jacketSize', 'jacketLength', 'waist', 'trouserLength'] },
@@ -163,7 +176,7 @@ export function buildOrderSpec(config) {
     version: 1,
     createdAt: new Date().toISOString(),
     fabric: name('fabric'),
-    jacket: { style: name('style'), buttons: name('buttons'), lapel: name('lapel'), lapelWidth: name('lapelWidth') },
+    jacket: { style: name('style'), buttons: name('buttons'), lapel: name('lapel'), lapelWidth: name('lapelWidth'), lining: name('lining') },
     trousers: { fit: name('fit'), pleats: name('pleats'), hem: name('cuffs') },
     waistcoat: config.vest === 'yes',
     tie: name('tie'),

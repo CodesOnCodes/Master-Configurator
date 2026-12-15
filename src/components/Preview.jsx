@@ -49,7 +49,7 @@ function Emblem() {
   );
 }
 
-export default function Preview({ config, focus = 'full' }) {
+export default function Preview({ config, focus = 'full', onShowGarment }) {
   const canvases = [useRef(null), useRef(null)];
   const frontRef = useRef(0);
   const painted = useRef(false);
@@ -256,6 +256,20 @@ export default function Preview({ config, focus = 'full' }) {
           </div>
         )}
 
+        {onShowGarment && (
+          <button
+            type="button"
+            className="garment-open"
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            onClick={onShowGarment}
+          >
+            <span className="spark" aria-hidden="true">
+              ✦
+            </span>
+            The garment
+          </button>
+        )}
         <div className="zoom-ctrl" onPointerDown={(e) => e.stopPropagation()}>
           <button type="button" aria-label="Zoom out" disabled={!zoomed} onClick={() => step(1 / 1.5)}>
             −

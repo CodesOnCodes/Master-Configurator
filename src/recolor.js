@@ -4,8 +4,9 @@
 // colour in linear light. Nothing is added on top, so shadows keep the hue of the
 // fabric and highlights don't wash out to white.
 
-const urls = import.meta.glob('./assets/suits/*', { eager: true, query: '?url', import: 'default' });
-const urlFor = (key, ext) => urls[`./assets/suits/${key}.${ext}`];
+// Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own).
+const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*'], { eager: true, query: '?url', import: 'default' });
+const urlFor = (set, key, ext) => urls[`./assets/${set}/${key}.${ext}`];
 
 // --- tuning knobs ---------------------------------------------------------
 const SHEEN = 0.4;        // 0 = fully matte, 1 = keep the photo's highlights as they are
@@ -70,18 +71,20 @@ function shadeMap(img, mask) {
   return shade;
 }
 
-export function loadVariant(key) {
-  if (!cache.has(key)) {
+/** Load a variant's picture and mask. In the 'ghost' set the mask's G channel is the lining, painted like the tie. */
+export function loadVariant(key, set = 'suits') {
+  const id = `${set}/${key}`;
+  if (!cache.has(id)) {
     cache.set(
-      key,
-      Promise.all([loadImg(urlFor(key, 'webp')), loadImg(urlFor(key, 'mask.png'))]).then(([a, b]) => {
+      id,
+      Promise.all([loadImg(urlFor(set, key, 'webp')), loadImg(urlFor(set, key, 'mask.png'))]).then(([a, b]) => {
         const img = pixels(a);
         const mask = pixels(b);
         return { w: img.width, h: img.height, img, mask, shade: shadeMap(img, mask) };
       }),
     );
   }
-  return cache.get(key);
+  return cache.get(id);
 }
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));

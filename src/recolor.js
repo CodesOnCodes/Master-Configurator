@@ -313,19 +313,35 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
       if (x < 0 || y < 0 || x >= w || y >= h) continue;
       const i = (y * w + x) * 4;
       if (m[i] + m[i + 1] >= 254) continue; // all cloth or tie: the jacket is in front
-      // Beside the jacket's cloth keep the picture's own pixels: its soft edge (the layer fades in over 2 px),
-      // and the jacket's outermost pixels, which the cloth mask leaves out by up to ~5 px (grey, opaque).
+      // Near the jacket's cloth keep the picture's own background, shirt and jacket-grey pixels: the
+      // jacket's soft edge and its outermost pixels (which the cloth mask leaves out), and the shirt along the
+      // lapels, are this picture's. Skin and dark shadows there come from the new model (the old ones must go).
       const io = img.data;
       const mx = Math.max(io[i], io[i + 1], io[i + 2]), mn = Math.min(io[i], io[i + 1], io[i + 2]);
-      const jacketLike = io[i + 3] > 128 && mx < 225 && mx - mn < 0.14 * mx;
-      let near = 1;
-      for (let r = 1; r <= (jacketLike ? 5 : 2) && near === 1; r++) {
-        const up = y >= r ? i - r * w * 4 : i, dn = y + r < h ? i + r * w * 4 : i;
-        const lf = x >= r ? i - r * 4 : i, rt = x + r < w ? i + r * 4 : i;
-        if (m[up] > 127 || m[dn] > 127 || m[lf] > 127 || m[rt] > 127) near = jacketLike || r === 1 ? 0 : 0.5;
+      const keepable = io[i + 3] < 128 || (mx > 60 && mx - mn < 0.14 * mx);
+      if (keepable) {
+        let near = false;
+        for (let r = 1; r <= 4 && !near; r++) {
+          const up = y >= r ? i - r * w * 4 : i, dn = y + r < h ? i + r * w * 4 : i;
+          const lf = x >= r ? i - r * 4 : i, rt = x + r < w ? i + r * 4 : i;
+          near = m[up] > 127 || m[dn] > 127 || m[lf] > 127 || m[rt] > 127;
+        }
+        if (near) continue;
       }
-      if (!near) continue;
-      const z = wgt[k] * near, j = p * 4;
+      // Only the person changes: this picture's skin, hair and dark shadows give way to the layer (its skin, hair
+      // or background), and the layer's skin and hair are drawn. Everything else is this picture's own: its
+      // shirt (white or its grey shading; each jacket picture has its own collar, drawn to meet its lapels and
+      // tie) and its background.
+      const j = p * 4;
+      const lx = Math.max(px[j], px[j + 1], px[j + 2]), ln = Math.min(px[j], px[j + 1], px[j + 2]);
+      // (a not fully opaque pixel is the old outline's soft edge, or background: it gives way too)
+      // (the tie's soft red edge, outside the tie mask, is far redder than any skin: it stays)
+      const tieEdge = io[i] > 2 * io[i + 1] && io[i] > 1.8 * io[i + 2] && io[i] > 40;
+      // (neutral but darker than shirt shading is hair's edge or shadow)
+      const oldPerson = !tieEdge && (io[i + 3] < 250 || mx < 110 || mx - mn >= 0.12 * mx);
+      const newPerson = px[j + 3] >= 128 && (lx < 70 || lx - ln >= 0.12 * lx);
+      if (!oldPerson && !newPerson) continue;
+      const z = wgt[k];
       for (let c = 0; c < 4; c++) o[i + c] += (px[j + c] - o[i + c]) * z;
     }
   }

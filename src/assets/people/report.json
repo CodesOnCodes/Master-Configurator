@@ -1,0 +1,100 @@
+{
+ "boxes": {
+  "head": [
+   0,
+   297,
+   346,
+   673
+  ],
+  "left": [
+   758,
+   977,
+   235,
+   409
+  ],
+  "right": [
+   760,
+   974,
+   607,
+   791
+  ]
+ },
+ "original_chip": "#845749",
+ "models": {
+  "model_b": {
+   "scale": 1.1997,
+   "dx": -17,
+   "dy": -1,
+   "overlap": {
+    "head": 0.925,
+    "hands": 0.978,
+    "legs": 0.977,
+    "shoes": 0.955
+   },
+   "suit_kept": 0.952,
+   "chip": "#ae7557",
+   "cut_off_px": 0,
+   "warnings": []
+  },
+  "model_c": {
+   "scale": 1.1959,
+   "dx": -14,
+   "dy": 5,
+   "overlap": {
+    "head": 0.915,
+    "hands": 0.988,
+    "legs": 0.969,
+    "shoes": 0.958
+   },
+   "suit_kept": 0.95,
+   "chip": "#976854",
+   "cut_off_px": 15,
+   "warnings": []
+  },
+  "model_d": {
+   "scale": 0.9966,
+   "dx": 3,
+   "dy": 5,
+   "overlap": {
+    "head": 0.91,
+    "hands": 0.979,
+    "legs": 0.986,
+    "shoes": 0.96
+   },
+   "suit_kept": 0.952,
+   "chip": "#cc967e",
+   "cut_off_px": 0,
+   "warnings": []
+  },
+  "model_e": {
+   "scale": 1.0013,
+   "dx": 0,
+   "dy": -1,
+   "overlap": {
+    "head": 0.911,
+    "hands": 0.966,
+    "legs": 0.991,
+    "shoes": 0.967
+   },
+   "suit_kept": 0.951,
+   "chip": "#b78264",
+   "cut_off_px": 7,
+   "warnings": []
+  },
+  "model_f": {
+   "scale": 0.998,
+   "dx": 0,
+   "dy": 3,
+   "overlap": {
+    "head": 0.918,
+    "hands": 0.984,
+    "legs": 0.977,
+    "shoes": 0.946
+   },
+   "suit_kept": 0.954,
+   "chip": "#d6a489",
+   "cut_off_px": 4,
+   "warnings": []
+  }
+ }
+}

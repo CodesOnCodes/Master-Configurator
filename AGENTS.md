@@ -29,9 +29,13 @@ builds the images with AI.
   (`src/assets/people/<id>.webp`, cloth pixels filled from their neighbours), writes `zone.png` (R head, G left
   hand, B right hand, 0 on the master's cloth and tie), `fit.json` (each variant's head and hands shift against the
   master, a few px) and `report.json` (chip colour, warnings). Run:  `npm run people -- "<folder>"` (`--only`,
-  `--clean`). The page (`src/people.js`, `paint`'s `person` argument) lays the layer over the jacket picture
-  everywhere except the variant's own cloth and tie. The model is a viewing choice, not part of the order;
-  names in `PEOPLE_LABELS` (`src/config.js`).
+  `--clean`). The page (`src/people.js`, `paint`'s `person` argument) lays the layer over the jacket picture,
+  but only the PERSON changes: the picture's skin, hair, dark shadows and soft outline give way to the layer's skin,
+  hair or background. The picture keeps its own cloth and tie (and the tie's red fringe), its shirt and collar (each
+  jacket picture draws its collar to meet its own lapels; where both show shirt the picture's wins), and within
+  4 px of its cloth its jacket-grey edge pixels (the cloth mask stops a few px inside the jacket's edge).
+  The model is a viewing choice, not part of the order; names in `PEOPLE_LABELS` (`src/config.js`). The Model chips
+  get their own row under the picture, which gives up that height (`.has-people`).
 - Patterns are drawn procedurally: pinstripe / chalk stripe (a pinstripe with a wider `period`, `lineWidth`, `soft`),
   windowpane (`check`), Prince of Wales (`glen`, with an `over` overcheck colour) and `herringbone`. Lines are fine, soft, slightly broken chalk lines (`period`, `lineWidth`,
   `alpha` per fabric are optional). They shift a few pixels across folds (DRAPE, from a blurred copy of the shading), but do
@@ -90,11 +94,13 @@ Trousers in their own cloth (both views, order spec, summary). DEMO PRICING, not
 two cloths' surcharges plus `SPLIT_CLOTH_FEE` ($20) in `src/config.js`.
 Known issues: the five `peak_slim` images look too like `notch_slim` (redo with a firmer prompt); faint leftover notch mark on some
 peak lapels; thin pink specks at the tie edge when the tie is white/black.
+Other models: switcher, tool and prompts done (see above). 5 models are in (`model_b` to `model_f`, from the owner's
+images); the chips are called "Model 1" to "Model 6" until the owner names them in `PEOPLE_LABELS`. Known: the shirt
+collar's left half is see-through in some jacket pictures (it touches the white backdrop, so `process_model.py` took it
+for background); it shows with every model.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - trouser variants (slim, pleated, cuff), jacket pocket styles, on-model back view (vents, trouser back), waistcoat,
   inside/lining view (beyond the lining that shows at the front), shirt collars.
-- Other models: the switcher, tool and prompts are built and were tested with a stand-in; the model images
-  themselves are not made yet (the "Model" chips appear once there is at least one).
 - Later: order backend or admin sheet for the tailor, payments (Paystack/Flutterwave/Stripe), WhatsApp order option, hosting (Vercel),
   sizing guide, licence check on commercial use of AI-generated images.
 

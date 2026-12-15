@@ -175,7 +175,7 @@ def main():
         info["suit_kept"] = round(float((fabric & master_cloth).sum() / max(1, (fabric | master_cloth).sum())), 3)
         # the layer must carry no suit cloth: in the zone, pixels that are cloth (its own or the master's, which
         # sits there after alignment) take the colour of the nearest pixel that is not
-        bad = fabric | tie | master_cloth
+        bad = fabric | ndi.binary_dilation(tie, iterations=3) | master_cloth  # incl. the tie's soft edge
         _, (iy, ix) = ndi.distance_transform_edt(bad, return_indices=True)
         rgba = np.dstack([a, alpha])[iy, ix]
         # the image's own soft outline where the suit meets the background is a few px wider than the jacket

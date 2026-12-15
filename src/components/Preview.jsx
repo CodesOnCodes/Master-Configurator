@@ -213,7 +213,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
   const transform = `translate(${(0.5 - view.s * view.x) * 100}%, ${(0.5 - view.s * view.y) * 100}%) scale(${view.s})`;
 
   return (
-    <div className="stage-frame">
+    <div className={`stage-frame ${PEOPLE.length > 1 ? 'has-people' : ''}`}>
       <span className="corner tl" />
       <span className="corner tr" />
       <span className="corner bl" />

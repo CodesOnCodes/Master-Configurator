@@ -64,9 +64,7 @@ builds the images with AI.
 
 ## Status
 Done: 30 on-model front jackets (5 layouts x notch/peak x slim/standard/wide), fabric + tie recolour, pricing, order spec.
-18 cloths in two collections (`group` in `FABRICS`: 'The plains', 'Stripes & checks'). The prices of the nine added later
-(Mid Grey, Midnight Blue, Chocolate Brown, Olive, Ivory, Navy Pinstripe, Navy Chalk Stripe, Prince of Wales, Brown
-Herringbone) are suggestions until the owner confirms them.
+18 cloths in two collections (`group` in `FABRICS`: 'The plains', 'Stripes & checks'); prices confirmed by the owner.
 30 ghost-mannequin product views (same keys) in "The garment" view, with a lining choice (7 colours, all priced 0 until the
 owner sets prices in `LININGS` in `src/config.js`; the lining is in the order spec).
 Known issues: the five `peak_slim` images look too like `notch_slim` (redo with a firmer prompt); faint leftover notch mark on some

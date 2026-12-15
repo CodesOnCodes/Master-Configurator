@@ -9,7 +9,7 @@ export const BASE_PRICE = 349;
 // color: null means "keep the original grey of the photo".
 // color = the main yarn, yarn = the second yarn woven with it (melange), as real suitings are.
 // Patterns: stripe = chalk colour; optional period (px), lineWidth (px), alpha. See src/recolor.js.
-// group: the collection a cloth is listed under. Prices of the newer cloths are suggestions: the owner sets them.
+// group: the collection a cloth is listed under. Prices confirmed by the owner.
 const PLAIN = { group: 'The plains' };
 const FANCY = { group: 'Stripes & checks' };
 export const FABRICS = [

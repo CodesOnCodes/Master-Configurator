@@ -217,7 +217,7 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
 
 .stage-photo {
   position: relative;
-  width: min(100%, calc((100vh - 270px) * 2 / 3));
+  width: min(100%, calc((100vh - 316px) * 2 / 3));
   aspect-ratio: 1024 / 1536;
   margin: 0 auto;
   overflow: hidden;
@@ -351,10 +351,7 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
 
 /* Zoom controls */
 .zoom-ctrl {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 5;
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -383,28 +380,28 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
 .zoom-ctrl button:hover:not(:disabled) { background: rgba(201, 169, 110, 0.2); }
 .zoom-level { min-width: 40px; text-align: center; font-size: 10px; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
 .zoom-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  z-index: 4;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 6px 13px;
-  border-radius: 999px;
+  text-align: center;
   font-size: 9.5px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--gold-hi);
-  background: rgba(13, 12, 10, 0.72);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  color: #7a6a50;
   pointer-events: none;
   animation: hint 6s ease 0.6s both;
 }
-@keyframes hint {
-  0% { opacity: 0; transform: translate(-50%, 8px); }
-  10%, 82% { opacity: 1; transform: translate(-50%, 0); }
-  100% { opacity: 0; transform: translate(-50%, 0); }
+@keyframes hint { 0% { opacity: 0; } 10%, 82% { opacity: 1; } 100% { opacity: 0; } }
+/* Toolbar along the top of the frame: the controls never sit on the picture. */
+.stage-tools {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -6px 0 12px;
 }
 .badge {
   position: absolute;
@@ -832,10 +829,6 @@ summary:hover { color: var(--gold-hi); }
 
 /* ------------------------------------------------------------ the garment (ghost mannequin) */
 .garment-open {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 5;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1108,13 +1101,14 @@ summary:hover { color: var(--gold-hi); }
   .layout { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 14px; }
   .stage { position: sticky; top: 0; z-index: 5; margin: 0 -12px; padding: 8px 12px 12px; background: rgba(13, 12, 10, 0.8); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
   .stage-frame { width: fit-content; margin: 0 auto; padding: 12px 22px 8px; }
-  .stage-photo { width: min(calc(100vw - 80px), calc(38vh * 2 / 3)); }
+  .stage-photo { width: min(calc(100vw - 80px), calc(34vh * 2 / 3)); }
+  .stage-tools { margin: -4px 0 8px; gap: 8px; }
   .stage-caption { margin-top: 6px; padding-top: 6px; }
   .stage-caption em { font-size: 17px; }
   .stage-caption span, .views, .zoom-hint { display: none; }
-  .zoom-ctrl { top: 6px; right: 6px; transform: scale(0.85); transform-origin: top right; }
+  .zoom-ctrl { transform: scale(0.85); transform-origin: right center; }
   .zoom-level { display: none; }
-  .garment-open { top: 6px; left: 6px; padding: 6px 10px; font-size: 0; gap: 0; }
+  .garment-open { padding: 6px 10px; font-size: 0; gap: 0; }
   .garment-open .spark { font-size: 13px; }
   .garment { padding: 12px 10px 12px; gap: 10px; }
   .garment-close span:first-child { display: none; }

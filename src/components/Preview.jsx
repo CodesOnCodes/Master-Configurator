@@ -215,6 +215,38 @@ export default function Preview({ config, focus = 'full', onShowGarment }) {
       <span className="corner tr" />
       <span className="corner bl" />
       <span className="corner br" />
+      <div className="stage-tools">
+        {onShowGarment && (
+          <button
+            type="button"
+            className="garment-open"
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            onClick={onShowGarment}
+          >
+            <span className="spark" aria-hidden="true">
+              ✦
+            </span>
+            The garment
+          </button>
+        )}
+        {!hinted && !tailoring && (
+          <div className="zoom-hint" aria-hidden="true">
+            Scroll or click to zoom
+          </div>
+        )}
+        <div className="zoom-ctrl" onPointerDown={(e) => e.stopPropagation()}>
+          <button type="button" aria-label="Zoom out" disabled={!zoomed} onClick={() => step(1 / 1.5)}>
+            −
+          </button>
+          <span className="zoom-level" aria-live="polite">
+            {Math.round(view.s * 100)}%
+          </span>
+          <button type="button" aria-label="Zoom in" disabled={view.s >= MAX_ZOOM - 0.01} onClick={() => step(1.5)}>
+            +
+          </button>
+        </div>
+      </div>
       <div
         ref={viewport}
         className={`stage-photo ${zoomed ? 'zoomed' : ''}`}
@@ -256,36 +288,6 @@ export default function Preview({ config, focus = 'full', onShowGarment }) {
           </div>
         )}
 
-        {onShowGarment && (
-          <button
-            type="button"
-            className="garment-open"
-            onPointerDown={(e) => e.stopPropagation()}
-            onPointerUp={(e) => e.stopPropagation()}
-            onClick={onShowGarment}
-          >
-            <span className="spark" aria-hidden="true">
-              ✦
-            </span>
-            The garment
-          </button>
-        )}
-        <div className="zoom-ctrl" onPointerDown={(e) => e.stopPropagation()}>
-          <button type="button" aria-label="Zoom out" disabled={!zoomed} onClick={() => step(1 / 1.5)}>
-            −
-          </button>
-          <span className="zoom-level" aria-live="polite">
-            {Math.round(view.s * 100)}%
-          </span>
-          <button type="button" aria-label="Zoom in" disabled={view.s >= MAX_ZOOM - 0.01} onClick={() => step(1.5)}>
-            +
-          </button>
-        </div>
-        {!hinted && !tailoring && (
-          <div className="zoom-hint" aria-hidden="true">
-            Click or scroll to zoom · drag to explore
-          </div>
-        )}
         {!exact && <div className="badge">Preview approximate for this combination</div>}
       </div>
 

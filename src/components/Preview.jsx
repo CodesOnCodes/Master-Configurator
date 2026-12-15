@@ -1,39 +1,68 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { findValue } from '../config.js';
 import { paint, loadVariant } from '../recolor.js';
 import { resolveVariant } from '../variants.js';
 
-// Two stacked canvases: the new look is painted on the hidden one, then the two crossfade.
-export default function Preview({ config }) {
+/* ------------------------------------------------------------------ zoom
+ * A view is { s, x, y }: zoom factor and the point of the picture (0..1) shown at the centre.
+ * The framings below are measured on the master image; every variant is aligned to it. */
+const MAX_ZOOM = 3;
+export const VIEWS = {
+  full: { label: 'Full look', s: 1, x: 0.5, y: 0.5 },
+  jacket: { label: 'Jacket', s: 1.7, x: 0.5, y: 0.35 },
+  detail: { label: 'Lapel', s: 2.6, x: 0.5, y: 0.25 },
+  trousers: { label: 'Trousers', s: 1.7, x: 0.5, y: 0.71 },
+};
+const clampView = ({ s, x, y }) => {
+  const z = Math.min(MAX_ZOOM, Math.max(1, s));
+  const m = 0.5 / z;
+  return { s: z, x: Math.min(1 - m, Math.max(m, x)), y: Math.min(1 - m, Math.max(m, y)) };
+};
+/** Zoom to `s` keeping the picture point under (cx, cy) (viewport fractions) where it is. */
+const zoomAt = (v, s, cx, cy) => {
+  const px = v.x + (cx - 0.5) / v.s;
+  const py = v.y + (cy - 0.5) / v.s;
+  const z = Math.min(MAX_ZOOM, Math.max(1, s));
+  return clampView({ s: z, x: px - (cx - 0.5) / z, y: py - (cy - 0.5) / z });
+};
+const sameView = (a, b) => Math.abs(a.s - b.s) < 0.01 && Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
+
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+// The tailoring moment lasts at least this long, so it reads as a transition and not a flicker.
+const TAILOR_MS = 1150;
+const UNVEIL_MS = 1200;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function Emblem() {
+  return (
+    <svg className="tailor-emblem" viewBox="0 0 120 120" aria-hidden="true">
+      <circle className="ring-track" cx="60" cy="60" r="52" />
+      <circle className="ring-draw" cx="60" cy="60" r="52" />
+      <g className="orbit">
+        <circle cx="60" cy="8" r="2.6" />
+      </g>
+      <circle className="ring-inner" cx="60" cy="60" r="44" />
+      <text x="60" y="73" textAnchor="middle">
+        MH
+      </text>
+    </svg>
+  );
+}
+
+export default function Preview({ config, focus = 'full' }) {
   const canvases = [useRef(null), useRef(null)];
   const frontRef = useRef(0);
   const painted = useRef(false);
+  const prevKey = useRef(null);
+  const tailorRef = useRef(false);
+  const tailorStart = useRef(0);
   const [front, setFront] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [under, setUnder] = useState(null); // old picture kept visible while the new one is unveiled over it
+  const [mode, setMode] = useState('fade');
+  const [tailoring, setTailoring] = useState(true);
   const { variant, exact } = resolveVariant(config);
   const fabric = findValue('fabric', config.fabric);
   const tie = findValue('tie', config.tie);
-
-  useEffect(() => {
-    let alive = true;
-    const slow = setTimeout(() => alive && setLoading(true), 200); // only show the loader if it takes a while
-    loadVariant(variant.key).then((data) => {
-      clearTimeout(slow);
-      if (!alive) return;
-      const next = painted.current ? 1 - frontRef.current : frontRef.current;
-      const el = canvases[next].current;
-      if (!el) return;
-      paint(el, data, fabric, tie);
-      painted.current = true;
-      frontRef.current = next;
-      setFront(next);
-      setLoading(false);
-    });
-    return () => {
-      alive = false;
-      clearTimeout(slow);
-    };
-  }, [variant.key, fabric, tie]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const caption = [
     findValue('style', config.style)?.label,
@@ -41,34 +70,227 @@ export default function Preview({ config }) {
     `${findValue('lapel', config.lapel)?.label} lapel, ${findValue('lapelWidth', config.lapelWidth)?.label.toLowerCase()}`,
   ].join(' · ');
 
+  useEffect(() => {
+    let alive = true;
+    const jacketChanged = painted.current && prevKey.current !== variant.key;
+    prevKey.current = variant.key;
+    if (jacketChanged && !tailorRef.current && !reducedMotion()) {
+      tailorRef.current = true;
+      tailorStart.current = performance.now();
+      setTailoring(true);
+    }
+    const unveil = tailorRef.current && painted.current;
+    const wait = unveil ? Math.max(0, TAILOR_MS - (performance.now() - tailorStart.current)) : 0;
+    Promise.all([loadVariant(variant.key), sleep(wait)]).then(([data]) => {
+      if (!alive) return;
+      const prev = frontRef.current;
+      const next = painted.current ? 1 - prev : prev;
+      const el = canvases[next].current;
+      if (!el) return;
+      paint(el, data, fabric, tie);
+      painted.current = true;
+      frontRef.current = next;
+      tailorRef.current = false;
+      setMode(unveil ? 'unveil' : 'fade');
+      setUnder(unveil ? prev : null);
+      setFront(next);
+      setTailoring((t) => (t ? 'out' : false)); // the veil fades away while the new jacket is unveiled
+      setTimeout(() => setTailoring((t) => (t === 'out' ? false : t)), 550);
+      // Not cancelled on re-render: the old picture must always be released once the unveil is over.
+      if (unveil) setTimeout(() => setUnder((u) => (u === prev ? null : u)), UNVEIL_MS + 50);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [variant.key, fabric, tie]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* -------------------------------------------------------------- zoom state */
+  const viewport = useRef(null);
+  const [view, setViewState] = useState(VIEWS[focus] ?? VIEWS.full);
+  const viewRef = useRef(view);
+  const [live, setLive] = useState(false); // follow the finger/wheel directly, no easing
+  const liveTimer = useRef(0);
+  const [hinted, setHinted] = useState(false);
+  const setView = useCallback((v) => {
+    const c = clampView(v);
+    viewRef.current = c;
+    setViewState(c);
+  }, []);
+  const goLive = () => {
+    setLive(true);
+    clearTimeout(liveTimer.current);
+    liveTimer.current = setTimeout(() => setLive(false), 160);
+  };
+
+  // The zoom hint is shown once, then retired.
+  useEffect(() => {
+    const t = setTimeout(() => setHinted(true), 7000);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Each step frames the part of the suit it is about.
+  useEffect(() => {
+    setView(VIEWS[focus] ?? VIEWS.full);
+  }, [focus, setView]);
+
+  const local = (e) => {
+    const r = viewport.current.getBoundingClientRect();
+    return { cx: (e.clientX - r.left) / r.width, cy: (e.clientY - r.top) / r.height, w: r.width, h: r.height };
+  };
+
+  // Wheel zoom needs a non-passive listener so the page does not scroll at the same time.
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el) return undefined;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const { cx, cy } = local(e);
+      const v = viewRef.current;
+      goLive();
+      setView(zoomAt(v, v.s * Math.exp(-e.deltaY * 0.0018), cx, cy));
+      setHinted(true);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [setView]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pointers = useRef(new Map());
+  const gesture = useRef(null);
+  const onPointerDown = (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    viewport.current.setPointerCapture?.(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pts = [...pointers.current.values()];
+    if (pts.length === 2) {
+      gesture.current = { type: 'pinch', d0: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), v0: viewRef.current, moved: true };
+    } else {
+      gesture.current = { type: 'pan', x0: e.clientX, y0: e.clientY, v0: viewRef.current, moved: false };
+    }
+  };
+  const onPointerMove = (e) => {
+    if (!pointers.current.has(e.pointerId) || !gesture.current) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = gesture.current;
+    const pts = [...pointers.current.values()];
+    if (g.type === 'pinch' && pts.length === 2) {
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const mid = local({ clientX: (pts[0].x + pts[1].x) / 2, clientY: (pts[0].y + pts[1].y) / 2 });
+      goLive();
+      setView(zoomAt(g.v0, (g.v0.s * d) / (g.d0 || 1), mid.cx, mid.cy));
+    } else if (g.type === 'pan') {
+      const dx = e.clientX - g.x0;
+      const dy = e.clientY - g.y0;
+      if (Math.hypot(dx, dy) > 4) g.moved = true;
+      if (g.moved && g.v0.s > 1) {
+        const { w, h } = local(e);
+        goLive();
+        setView({ s: g.v0.s, x: g.v0.x - dx / (w * g.v0.s), y: g.v0.y - dy / (h * g.v0.s) });
+      }
+    }
+  };
+  const onPointerUp = (e) => {
+    const g = gesture.current;
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size === 0) gesture.current = null;
+    else if (g?.type === 'pinch') gesture.current = { ...g, type: 'done' };
+    // A tap or click without dragging: zoom in there, or back out to the full look.
+    if (g?.type === 'pan' && !g.moved && e.type === 'pointerup') {
+      const { cx, cy } = local(e);
+      setHinted(true);
+      setView(viewRef.current.s > 1.05 ? VIEWS.full : zoomAt(viewRef.current, 2.4, cx, cy));
+    }
+  };
+
+  const step = (factor) => setView(zoomAt(viewRef.current, viewRef.current.s * factor, 0.5, 0.5));
+  const zoomed = view.s > 1.02;
+  // The unveil sweeps exactly the part of the picture that is in view, top to bottom.
+  const visTop = Math.max(0, view.y - 0.5 / view.s);
+  const visBottom = Math.min(1, view.y + 0.5 / view.s);
+  const wipe = { '--c0': `${(1 - visTop) * 100}%`, '--c1': `${(1 - visBottom) * 100}%` };
+  const transform = `translate(${(0.5 - view.s * view.x) * 100}%, ${(0.5 - view.s * view.y) * 100}%) scale(${view.s})`;
+
   return (
     <div className="stage-frame">
       <span className="corner tl" />
       <span className="corner tr" />
       <span className="corner bl" />
       <span className="corner br" />
-      <div className="stage-photo">
-        {canvases.map((r, i) => (
-          <canvas
-            key={i}
-            ref={r}
-            className={`stage-canvas ${i === front ? 'is-front' : ''}`}
-            role={i === front ? 'img' : undefined}
-            aria-label={i === front ? `Suit preview: ${fabric.label}, ${caption}` : undefined}
-            aria-hidden={i === front ? undefined : true}
+      <div
+        ref={viewport}
+        className={`stage-photo ${zoomed ? 'zoomed' : ''}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <div className={`zoomer ${live ? 'live' : ''} ${tailoring === true ? 'veiled' : ''}`} style={{ transform }}>
+          {canvases.map((r, i) => (
+            <canvas
+              key={i}
+              ref={r}
+              style={i === front && mode === 'unveil' ? wipe : undefined}
+              className={`stage-canvas ${i === front ? `is-front ${mode}` : ''} ${i === under ? 'is-under' : ''}`}
+              role={i === front ? 'img' : undefined}
+              aria-label={i === front ? `Suit preview: ${fabric.label}, ${caption}` : undefined}
+              aria-hidden={i === front ? undefined : true}
+            />
+          ))}
+        </div>
+        {under !== null && (
+          // A gold seam travels down with the unveil; placed outside the zoom so it stays a hairline.
+          <span
+            key={`seam-${front}`}
+            className="unveil-seam"
+            aria-hidden="true"
           />
-        ))}
-        {loading && (
-          <div className="stage-loading">
-            <span className="spinner" aria-hidden="true" />
-            <span>Tailoring your look…</span>
+        )}
+
+        {tailoring && (
+          <div className={`tailor ${tailoring === 'out' ? 'out' : 'stage-loading'}`} role="status">
+            <Emblem />
+            <p className="tailor-title">{painted.current ? 'Tailoring your jacket' : 'Preparing the fitting room'}</p>
+            <p className="tailor-sub">{caption}</p>
+            <span className="tailor-stitch" aria-hidden="true">
+              <span />
+            </span>
+          </div>
+        )}
+
+        <div className="zoom-ctrl" onPointerDown={(e) => e.stopPropagation()}>
+          <button type="button" aria-label="Zoom out" disabled={!zoomed} onClick={() => step(1 / 1.5)}>
+            −
+          </button>
+          <span className="zoom-level" aria-live="polite">
+            {Math.round(view.s * 100)}%
+          </span>
+          <button type="button" aria-label="Zoom in" disabled={view.s >= MAX_ZOOM - 0.01} onClick={() => step(1.5)}>
+            +
+          </button>
+        </div>
+        {!hinted && !tailoring && (
+          <div className="zoom-hint" aria-hidden="true">
+            Click or scroll to zoom · drag to explore
           </div>
         )}
         {!exact && <div className="badge">Preview approximate for this combination</div>}
       </div>
+
       <div className="stage-caption">
         <em key={fabric.id}>{fabric.label}</em>
         <span>{caption}</span>
+        <div className="views" role="group" aria-label="View">
+          {Object.entries(VIEWS).map(([id, v]) => (
+            <button
+              key={id}
+              type="button"
+              className={`view-chip ${sameView(view, clampView(v)) ? 'on' : ''}`}
+              aria-pressed={sameView(view, clampView(v))}
+              onClick={() => setView(v)}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

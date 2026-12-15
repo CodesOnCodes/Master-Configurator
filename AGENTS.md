@@ -38,7 +38,8 @@ builds the images with AI.
 - `src/config.js`: options, steps, rules (for example buttons hidden by style, waistcoat disabled with double-breasted), prices
   (`BASE_PRICE`, extras), `buildOrderSpec`.
 - `src/variants.js`: variant discovery and nearest-match.
-- `src/components/Preview.jsx`: canvas, loading, approximate badge. `src/recolor.js`: recolouring.
+- `src/components/Preview.jsx`: canvas, approximate badge, zoom (wheel, click, drag, pinch; framings in `VIEWS`, chosen per step by
+  `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS`). `src/recolor.js`: recolouring.
 - `src/styles.css`: the Maison Hardman look (dark and gold, colour and font variables at the top). Fonts (Cormorant Garamond, Jost)
   load from Google Fonts in `index.html`; without a connection the page falls back to Georgia/system fonts.
 

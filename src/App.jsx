@@ -4,6 +4,8 @@ import Preview from './components/Preview.jsx';
 import Summary from './components/Summary.jsx';
 import { STEPS, defaultConfig, formatPrice, normalize, priceBreakdown } from './config.js';
 
+// Which part of the suit the preview frames on each step (see VIEWS in Preview.jsx).
+const STEP_FOCUS = { fabric: 'full', jacket: 'jacket', styling: 'detail', trousers: 'trousers', size: 'full', review: 'full' };
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -113,7 +115,7 @@ export default function App({ onAddToCart }) {
 
       <main className="layout">
         <section className="stage" aria-label="Preview">
-          <Preview config={config} />
+          <Preview config={config} focus={STEP_FOCUS[step.id] ?? 'full'} />
         </section>
 
         <section className="panel" aria-label="Options">

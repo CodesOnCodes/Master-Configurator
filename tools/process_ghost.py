@@ -235,6 +235,24 @@ def masks(rgb, split):
         grown = ndi.binary_propagation(lining & room, mask=room)
         lining |= ndi.binary_fill_holes(ndi.binary_closing(grown, structure=np.ones((1, 71), bool)) & inner & centre & span)
         lining = ndi.binary_fill_holes(lining)
+    # The lining runs right up to the lapel edge, where brightness jumps (dark satin, about 0.25 or less,
+    # to cloth, 0.4 and up), but the mask can stop a few pixels short of it, leaving a sliver of cloth colour.
+    # Extend each row sideways to that jump, at most 12 px. Only sideways, along rows that already have
+    # lining, so it cannot run down the lapels.
+    vs1 = ndi.gaussian_filter(v, 0.8)
+    # (stopping a pixel short, so the soft blend between lining and cloth stays on the dark side)
+    room = inner & centre & ndi.binary_erosion(vs1 < 0.30, iterations=1)
+    for y in np.where(lining.any(axis=1))[0]:
+        xs = np.where(lining[y])[0]
+        a, b = xs[0], xs[-1]
+        lo = a
+        while lo > 0 and a - lo < 12 and room[y, lo - 1]:
+            lo -= 1
+        hi = b
+        while hi < w - 1 and hi - b < 12 and room[y, hi + 1]:
+            hi += 1
+        lining[y, lo:a] = True
+        lining[y, b + 1:hi + 1] = True
     # A sheen stripe lying against the lapel edge leaves a dent of cloth colour in the lining. The lapel edge
     # is a straight line, so per piece of lining, take each side's outline row by row and remove dents
     # narrower than about 100 rows (1-D opening of the left edge, closing of the right edge: straight

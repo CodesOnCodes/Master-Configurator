@@ -98,6 +98,9 @@ Other models: switcher, tool and prompts done (see above). 5 models are in (`mod
 images); the chips are called "Model 1" to "Model 6" (confirmed by the owner; no names that refer to race). Known: the shirt
 collar's left half is see-through in some jacket pictures (it touches the white backdrop, so `process_model.py` took it
 for background); it shows with every model.
+Back view: prompts ready in `docs/prompts/model_back_prompts.md` (13 images, 1024x1536, made from the front master;
+the jacket covers the back pockets, so pockets, leg width and cuffs come from no-jacket images combined in code).
+The vent and back-pocket options and their prices are not decided yet.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - trouser variants (slim, pleated, cuff), jacket pocket styles, on-model back view (vents, trouser back), waistcoat,
   inside/lining view (beyond the lining that shows at the front), shirt collars.

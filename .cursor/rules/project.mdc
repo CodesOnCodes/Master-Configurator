@@ -1,0 +1,5 @@
+---
+description: Maison Hardman suit configurator, project rules
+alwaysApply: true
+---
+Read AGENTS.md at the project root before doing anything. It holds the architecture, image naming and canvas rules, commands and status.

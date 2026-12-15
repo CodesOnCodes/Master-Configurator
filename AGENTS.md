@@ -1,0 +1,57 @@
+# Maison Hardman: made-to-measure suit configurator
+
+Read this file first. It holds the decisions already made. Do not re-open them without asking the owner.
+
+## What this is
+A React (Vite) web app where a customer designs a suit and sees it update live: jacket style, buttons, lapel, lapel width,
+fabric, tie, fit, sizing, price and an order summary. The owner is in Accra, Ghana, has no photographer or 3D artist, and
+builds the images with AI.
+
+## How the preview works (layered pictures, not 3D)
+- Each jacket variant is ONE image of a model wearing a grey suit. The browser recolours the grey cloth (and the tie) in a canvas.
+- Recolouring lives in `src/recolor.js`. It keeps only the photo's light and shadow and multiplies the new colour onto it in
+  linear light. Nothing is added on top, so shadows keep the colour of the cloth. Tuning knobs at the top: SHEEN, SHADOW_FLOOR,
+  MAX_SHADE, EDGE_SHADE, DEPTH.
+- Each variant has a mask (`<key>.mask.png`): R = suit cloth (jacket + trousers), G = tie, B = outline flag, A = 255.
+  Hair, skin, shirt and shoes are NOT in the mask and must never be recoloured.
+- Patterns (pinstripe, windowpane) are drawn procedurally over the cloth. They follow shading but not body curvature (known limit).
+
+## Image rules (this is the part that breaks things)
+- File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.
+  style = single | double; buttons = 1,2,3 (single) / 4,6 (double); lapel = notch | peak; width = slim | standard | wide.
+- 30 jacket variants exist in `src/assets/suits/` (webp + mask). `src/variants.js` finds them automatically.
+  If a combination is missing the app picks the nearest and shows a "Preview approximate" badge.
+- Canvas is 1024x1536 portrait, white background. The master is `single_2_notch_standard`.
+  `tools/process_model.py` aligns every raw image to the master (scale + shift) and builds the masks.
+  Run:  `python3 -I tools/process_model.py "<folder of raw images>"`   (`--only key1,key2`, `--clean`). Needs Python 3, numpy, scipy, Pillow.
+- Never resize or crop raw AI images by hand.
+- Generating variants with an AI image tool: ONE change per image, from the nearest parent (see `docs/prompts/`).
+  Each prompt names its parent image. Use one AI tool for a whole chain. A failed image is never used as a parent.
+  Count buttons and check the lapel by eye every time (AI often gets this wrong).
+- Cloth stays mid-grey in every master image. Colours come from code, never from the images.
+
+## Commands
+- `npm install`, then `npm run dev` (http://localhost:5173)
+- `npm run build` for the website, `npm run build:single` (`vite build --mode single`) for one self-contained HTML file.
+
+## Code map
+- `src/config.js`: options, steps, rules (for example buttons hidden by style, waistcoat disabled with double-breasted), prices
+  (`BASE_PRICE`, extras), `buildOrderSpec`.
+- `src/variants.js`: variant discovery and nearest-match.
+- `src/components/Preview.jsx`: canvas, loading, approximate badge. `src/recolor.js`: recolouring.
+
+## Status
+Done: 30 on-model front jackets (5 layouts x notch/peak x slim/standard/wide), fabric + tie recolour, pricing, order spec.
+Known issues: the five `peak_slim` images look too like `notch_slim` (redo with a firmer prompt); faint leftover notch mark on some
+peak lapels; thin pink specks at the tie edge when the tie is white/black.
+Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
+- trouser variants (slim, pleated, cuff), jacket pocket styles, on-model back view (vents, trouser back), waistcoat,
+  inside/lining view, shirt collars, other skin-tone models (head/hands layer), ghost-mannequin product view.
+- Later: order backend or admin sheet for the tailor, payments (Paystack/Flutterwave/Stripe), WhatsApp order option, hosting (Vercel),
+  sizing guide, licence check on commercial use of AI-generated images.
+
+## Do / don't
+- Do keep changes small, run `npm run build:single` and open the result before saying something works.
+- Do not put API keys in any file or commit them (`.env` is git-ignored). Image generation keys live in Colab Secrets or env vars.
+- Do not add libraries without a reason. Do not change image names, the 1024x1536 canvas or the mask channels.
+- If something in this file looks wrong, tell the owner instead of silently changing it.

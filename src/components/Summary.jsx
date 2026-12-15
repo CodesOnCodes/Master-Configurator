@@ -1,0 +1,78 @@
+import { useState } from 'react';
+import { buildOrderSpec, formatPrice, priceBreakdown } from '../config.js';
+
+export default function Summary({ config, onAddToCart }) {
+  const { items, total } = priceBreakdown(config);
+  const [note, setNote] = useState('');
+  const spec = buildOrderSpec(config);
+
+  const flash = (msg) => {
+    setNote(msg);
+    setTimeout(() => setNote(''), 3000);
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(spec, null, 2));
+      flash('Order spec copied.');
+    } catch {
+      flash('Copy is blocked in this browser.');
+    }
+  };
+
+  return (
+    <div>
+      <ul className="lines">
+        {items.map((i) => (
+          <li key={i.label}>
+            <span>{i.label}</span>
+            <span>{formatPrice(i.amount)}</span>
+          </li>
+        ))}
+        <li className="total">
+          <span>Total</span>
+          <span>{formatPrice(total)}</span>
+        </li>
+      </ul>
+
+      <dl className="spec">
+        <dt>Jacket</dt>
+        <dd>
+          {spec.jacket.style}, {spec.jacket.buttons}, {spec.jacket.lapel.toLowerCase()} lapel ({spec.jacket.lapelWidth.toLowerCase()})
+        </dd>
+        <dt>Trousers</dt>
+        <dd>
+          {spec.trousers.fit}, {spec.trousers.pleats.toLowerCase()}, {spec.trousers.hem.toLowerCase()}
+        </dd>
+        <dt>Size</dt>
+        <dd>
+          Chest {spec.size.jacketChest} {spec.size.jacketLength}, waist {spec.size.trouserWaist} {spec.size.trouserLength}
+        </dd>
+      </dl>
+
+      <div className="actions">
+        <button
+          className="btn primary"
+          onClick={() => {
+            if (onAddToCart) onAddToCart(spec);
+            else {
+              console.log('Order spec', spec);
+              flash('Order spec logged to the console. Connect onAddToCart to your cart.');
+            }
+          }}
+        >
+          Add to cart · {formatPrice(total)}
+        </button>
+        <button className="btn" onClick={copy}>
+          Copy order spec
+        </button>
+      </div>
+      <p className="note" role="status">
+        {note}
+      </p>
+      <details>
+        <summary>View order spec (JSON)</summary>
+        <pre>{JSON.stringify(spec, null, 2)}</pre>
+      </details>
+    </div>
+  );
+}

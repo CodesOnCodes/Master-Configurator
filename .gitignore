@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-single/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.key
+generated/
+.DS_Store

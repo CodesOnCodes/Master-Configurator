@@ -1,0 +1,174 @@
+// Everything the customer can choose, plus the rules, pricing and order spec.
+// Options with `preview: false` change the order but are not drawn yet.
+
+const v = (id, label, extra = {}) => ({ id, label, price: 0, ...extra });
+
+export const CURRENCY = '$';
+export const BASE_PRICE = 349;
+
+// color: null means "keep the original grey of the photo"
+export const FABRICS = [
+  v('grey', 'Light Grey', { color: null }),
+  v('navy', 'Navy Wool', { color: '#1f2a44' }),
+  v('charcoal', 'Charcoal', { color: '#3b3f46' }),
+  v('black', 'Black', { color: '#1a1a1d', price: 30 }),
+  v('tan', 'Tan', { color: '#b79a72', price: 20 }),
+  v('burgundy', 'Burgundy', { color: '#5a1f2b', price: 35 }),
+  v('forest', 'Forest Green', { color: '#2f4a3a', price: 35 }),
+  v('grey-pin', 'Grey Pinstripe', { color: '#59606b', pattern: 'pinstripe', stripe: '#e4e7ec', price: 40 }),
+  v('navy-check', 'Navy Windowpane', { color: '#26355a', pattern: 'check', stripe: '#9fb0d8', price: 40 }),
+];
+
+export const TIES = [
+  v('red', 'Red', { color: null }),
+  v('navy', 'Navy', { color: '#1c2c52' }),
+  v('silver', 'Silver', { color: '#b8bcc4' }),
+  v('black', 'Black', { color: '#16161a' }),
+  v('green', 'Green', { color: '#2e5a45' }),
+  v('gold', 'Gold', { color: '#b08d3c' }),
+];
+
+const sizes = (list) => list.map((s) => v(String(s), String(s)));
+
+// Order matters: an option may depend on any option above it.
+export const OPTIONS = {
+  fabric: { label: 'Fabric', type: 'swatch', default: 'grey', preview: true, values: FABRICS },
+  style: {
+    label: 'Jacket style',
+    type: 'choice',
+    default: 'single',
+    preview: true,
+    values: [v('single', 'Single-breasted'), v('double', 'Double-breasted', { price: 40 })],
+  },
+  buttons: {
+    label: 'Buttons',
+    type: 'choice',
+    default: '2',
+    preview: true,
+    values: [
+      v('1', '1 button', { style: 'single' }),
+      v('2', '2 buttons', { style: 'single' }),
+      v('3', '3 buttons', { style: 'single' }),
+      v('4', '4 buttons', { style: 'double' }),
+      v('6', '6 buttons', { style: 'double' }),
+    ],
+  },
+  lapel: {
+    label: 'Lapel',
+    type: 'choice',
+    default: 'notch',
+    preview: true,
+    values: [v('notch', 'Notch'), v('peak', 'Peak', { price: 25 })],
+  },
+  lapelWidth: {
+    label: 'Lapel width',
+    type: 'choice',
+    default: 'standard',
+    preview: true,
+    values: [v('slim', 'Slim'), v('standard', 'Standard'), v('wide', 'Wide')],
+  },
+  tie: { label: 'Tie', type: 'color', default: 'red', preview: true, values: TIES },
+
+  fit: { label: 'Trouser fit', type: 'choice', default: 'regular', values: [v('slim', 'Slim'), v('regular', 'Regular')] },
+  pleats: { label: 'Pleats', type: 'choice', default: 'none', values: [v('none', 'Flat front'), v('single', 'Single pleat')] },
+  cuffs: { label: 'Hems', type: 'choice', default: 'no', values: [v('no', 'Plain hem'), v('yes', 'Cuffed')] },
+  vest: {
+    label: 'Waistcoat',
+    type: 'choice',
+    default: 'no',
+    values: [v('no', 'No waistcoat'), v('yes', 'Add waistcoat', { price: 69 })],
+  },
+
+  jacketSize: { label: 'Jacket size (chest)', type: 'select', default: '40', values: sizes([36, 38, 40, 42, 44, 46, 48, 50]) },
+  jacketLength: {
+    label: 'Jacket length',
+    type: 'select',
+    default: 'regular',
+    values: [v('short', 'Short'), v('regular', 'Regular'), v('long', 'Long')],
+  },
+  waist: { label: 'Trouser waist (in)', type: 'select', default: '34', values: sizes([28, 30, 32, 34, 36, 38, 40, 42, 44]) },
+  trouserLength: {
+    label: 'Trouser length',
+    type: 'select',
+    default: 'regular',
+    values: [v('short', 'Short'), v('regular', 'Regular'), v('long', 'Long')],
+  },
+};
+
+export const STEPS = [
+  { id: 'fabric', label: 'Fabric', options: ['fabric'] },
+  { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'lapel', 'lapelWidth'] },
+  { id: 'styling', label: 'Tie', options: ['tie'] },
+  { id: 'trousers', label: 'Trousers', options: ['fit', 'pleats', 'cuffs', 'vest'], note: 'These choices are saved with the order but not drawn in the preview yet.' },
+  { id: 'size', label: 'Size', options: ['jacketSize', 'jacketLength', 'waist', 'trouserLength'] },
+  { id: 'review', label: 'Review', options: [] },
+];
+
+export const findValue = (key, id) => OPTIONS[key].values.find((x) => x.id === id);
+
+/* ------------------------------------------------------------------ rules
+ * A rule returns null (available), { hidden: true } (not shown) or
+ * { disabled: 'reason' } (shown greyed out). Replace the examples with your
+ * tailor's real constraints. */
+const HIDDEN = { hidden: true };
+const RULES = {
+  buttons: (val, c) => (val.style !== c.style ? HIDDEN : null),
+  vest: (val, c) =>
+    val.id === 'yes' && c.style === 'double' ? { disabled: 'Waistcoats are only offered with single-breasted jackets.' } : null,
+};
+const evaluate = (key, val, c) => RULES[key]?.(val, c) ?? null;
+
+export const defaultConfig = () => Object.fromEntries(Object.entries(OPTIONS).map(([k, o]) => [k, o.default]));
+
+export function visibleValues(key, config) {
+  return OPTIONS[key].values
+    .map((val) => ({ val, verdict: evaluate(key, val, config) }))
+    .filter(({ verdict }) => !verdict?.hidden)
+    .map(({ val, verdict }) => ({ ...val, disabledReason: verdict?.disabled ?? null }));
+}
+
+/** Repair any config. Returns { config, changes } so the UI can say what moved. */
+export function normalize(input = {}, changedKey) {
+  const config = { ...defaultConfig() };
+  for (const k of Object.keys(OPTIONS)) if (k in input) config[k] = input[k];
+  const changes = [];
+  for (let pass = 0; pass < 2; pass++) {
+    for (const [key, opt] of Object.entries(OPTIONS)) {
+      const avail = visibleValues(key, config).filter((x) => !x.disabledReason);
+      if (avail.some((x) => x.id === config[key])) continue;
+      const old = opt.values.find((x) => x.id === config[key]);
+      const fallback = avail.find((x) => x.id === opt.default) ?? avail[0];
+      config[key] = fallback.id;
+      if (pass === 0 && key !== changedKey && old) changes.push(`${opt.label} changed to ${fallback.label}.`);
+    }
+  }
+  return { config, changes };
+}
+
+/* ---------------------------------------------------------------- pricing */
+export function priceBreakdown(config) {
+  const items = [{ label: config.vest === 'yes' ? 'Three-piece suit base' : 'Two-piece suit base', amount: BASE_PRICE }];
+  for (const [key, opt] of Object.entries(OPTIONS)) {
+    const val = findValue(key, config[key]);
+    if (val?.price) items.push({ label: `${opt.label}: ${val.label}`, amount: val.price });
+  }
+  return { items, total: items.reduce((s, i) => s + i.amount, 0) };
+}
+export const formatPrice = (n) => `${CURRENCY}${n.toLocaleString('en-US')}`;
+
+/* ------------------------------------------------------------ order spec */
+export function buildOrderSpec(config) {
+  const name = (k) => findValue(k, config[k])?.label ?? config[k];
+  return {
+    version: 1,
+    createdAt: new Date().toISOString(),
+    fabric: name('fabric'),
+    jacket: { style: name('style'), buttons: name('buttons'), lapel: name('lapel'), lapelWidth: name('lapelWidth') },
+    trousers: { fit: name('fit'), pleats: name('pleats'), hem: name('cuffs') },
+    waistcoat: config.vest === 'yes',
+    tie: name('tie'),
+    size: { jacketChest: config.jacketSize, jacketLength: name('jacketLength'), trouserWaist: config.waist, trouserLength: name('trouserLength') },
+    pricing: priceBreakdown(config),
+    raw: { ...config },
+  };
+}

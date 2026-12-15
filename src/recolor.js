@@ -7,7 +7,8 @@
 // On top of that the cloth is painted the way woven wool looks, not as one flat colour:
 //  - melange: each fabric is two close yarn colours (`color`, `yarn`) mixed at fibre scale, with faint cloudiness;
 //  - sheen: highlights turn slightly silvery (less saturated), deep folds lose a little colour;
-//  - stripes / windowpane are fine, soft, slightly broken chalk lines that shift with the folds
+//  - stripes / windowpane are fine, soft, slightly broken chalk lines, and Prince of Wales / herringbone are
+//    drawn as their weaves; all of them shift with the folds
 //    (they follow a blurred copy of the photo's shading), so they drape instead of sitting on top.
 
 // Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own).
@@ -165,24 +166,69 @@ function fabricModel(f) {
   const a = lin3(f.color);
   // without a given second yarn, use a slightly lighter, greyer one (as most worsteds are woven)
   const b = f.yarn ? lin3(f.yarn) : a.map((v, i) => v * 1.25 + (a[0] * 0.21 + a[1] * 0.72 + a[2] * 0.07 - v) * 0.3);
-  const m = {
+  const pat = f.pattern || null;
+  const PERIOD = { pinstripe: 12, check: 62, glen: 56, herringbone: 8 };
+  const WIDTH = { pinstripe: 0.6, check: 0.8 };
+  const ALPHA = { pinstripe: 0.3, check: 0.24, glen: 0.3, herringbone: 0.26 };
+  return {
     a, b,
-    pattern: f.pattern || null,
+    pattern: pat,
     chalk: f.stripe ? lin3(f.stripe) : null,
-    period: f.period || (f.pattern === 'check' ? 62 : 12), // pixels on the 1024x1536 model: about 1.5 cm / 8 cm
-    width: f.lineWidth || (f.pattern === 'check' ? 0.8 : 0.6), // line width in pixels (sub-pixel = fine yarn)
-    alpha: f.alpha ?? (f.pattern === 'check' ? 0.24 : 0.3), // how strongly a line shows where fully covered
+    over: f.over ? lin3(f.over) : null, // a Prince of Wales check's coloured overcheck
+    period: f.period || PERIOD[pat] || 12, // pixels on the 1024x1536 model (12 px ~ 1.5 cm)
+    width: f.lineWidth || WIDTH[pat] || 0.6, // line width in pixels (sub-pixel = fine yarn)
+    soft: f.soft ?? 0.5, // half-width of a line's soft edge in pixels (a chalk stripe is fuzzy, a pinstripe crisp)
+    alpha: f.alpha ?? ALPHA[pat] ?? 0.3, // how strongly the pattern shows where fully covered
   };
-  return m;
 }
 
-// coverage (0..1) of a line `width` px wide, repeating every `period` px, at position t
-function line(t, period, width) {
+// coverage (0..1) of a line `width` px wide with a soft edge of `soft` px, repeating every `period` px, at t
+function line(t, period, width, soft = 0.5) {
   let d = t % period;
   if (d < 0) d += period;
   d = Math.min(d, period - d);
-  const c = width / 2 + 0.5 - d;
+  const c = (width / 2 + soft - d) / (2 * soft);
   return c <= 0 ? 0 : c >= 1 ? 1 : c;
+}
+const mod = (a, n) => ((a % n) + n) % n;
+
+/**
+ * How much of the light yarn shows at (x, y), already shifted for the drape, 0..1; and (in OVER[0]) how much
+ * of the overcheck colour. Stripes and checks are lines; Prince of Wales and herringbone are weaves:
+ *  - glen: each repeat is four blocks, two of fine hairlines (lighter) and two of small "crow's foot" checks
+ *    (darker), the classic Prince of Wales layout, with a thin coloured overcheck along the block edges;
+ *  - herringbone: columns of short diagonal twill lines that change direction from column to column.
+ * At normal size the fine work blends into the tone pattern you see on the real cloth; zoomed in, it shows.
+ */
+const OVER = [0];
+function weave(fab, x, y) {
+  OVER[0] = 0;
+  const P = fab.period;
+  switch (fab.pattern) {
+    case 'pinstripe':
+      return line(x, P, fab.width, fab.soft);
+    case 'check':
+      return Math.max(line(x, P, fab.width, fab.soft), line(y, P, fab.width, fab.soft));
+    case 'glen': {
+      const q = P / 2;
+      const bx = mod(x, P) < q ? 0 : 1, by = mod(y, P) < q ? 0 : 1;
+      // the blocks differ by the direction of their fine work, hardly by tone (about 0.48 vs 0.47 on average):
+      // that is what keeps a real Prince of Wales quiet from a distance
+      let c;
+      if (bx === 0 && by === 0) c = 0.2 + 0.6 * line(x, 2, 0.9);
+      else if (bx === 1 && by === 1) c = 0.2 + 0.6 * line(y, 2, 0.9);
+      else c = 0.26 + 0.6 * Math.max(line(x, 4, 1.1), line(y, 4, 1.1)) * (line(x + y, 4, 1.6) * 0.5 + 0.5);
+      if (fab.over) OVER[0] = Math.max(line(x - q / 2, P, 1.1, 0.7), line(y - q / 2, P, 1.1, 0.7));
+      return c;
+    }
+    case 'herringbone': {
+      const col = Math.floor(x / P);
+      const t = y + (col & 1 ? 1 : -1) * mod(x, P);
+      return line(t, 4, 1.4, 0.6);
+    }
+    default:
+      return 0;
+  }
 }
 
 export function paint(canvas, data, fabric, tie) {
@@ -219,13 +265,18 @@ export function paint(canvas, data, fabric, tie) {
       // chalk lines, shifted across folds so they drape with the cloth
       if (fab.pattern) {
         const shift = (soft[p] - 1) * DRAPE;
-        let cov = line(x + shift, fab.period, fab.width);
-        if (fab.pattern === 'check') cov = Math.max(cov, line(y - shift * 0.6, fab.period, fab.width));
+        const cov = weave(fab, x + shift, y - shift * 0.6);
         if (cov > 0) {
           // a chalk line is a yarn, not paint: it breaks up a little along its length
-          const broken = 0.72 + 0.28 * CLOUDS[((y * 3) & (N - 1)) * N + (((x / fab.period) | 0) * 37 & (N - 1))];
+          const broken = fab.pattern === 'pinstripe' || fab.pattern === 'check'
+            ? 0.72 + 0.28 * CLOUDS[((y * 3) & (N - 1)) * N + ((((x / fab.period) | 0) * 37) & (N - 1))]
+            : 1;
           const a = fab.alpha * cov * broken;
           for (let c = 0; c < 3; c++) col[c] += (fab.chalk[c] - col[c]) * a;
+        }
+        if (OVER[0] > 0) {
+          const a = 0.45 * OVER[0];
+          for (let c = 0; c < 3; c++) col[c] += (fab.over[c] - col[c]) * a;
         }
       }
       // light: multiply, then let highlights go silvery and the deepest folds lose some colour

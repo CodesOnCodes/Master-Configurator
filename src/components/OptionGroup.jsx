@@ -23,23 +23,31 @@ export default function OptionGroup({ optKey, config, onChange }) {
       </select>
     );
   } else if (opt.type === 'swatch') {
+    const card = (x) => (
+      <button
+        key={x.id}
+        type="button"
+        role="radio"
+        aria-checked={current === x.id}
+        className={`swatch-card ${current === x.id ? 'on' : ''}`}
+        onClick={() => onChange(optKey, x.id)}
+      >
+        <span className="swatch-chip" style={{ background: swatchBackground(x) }}>
+          <span className="swatch-check" aria-hidden="true">✓</span>
+        </span>
+        <span className="swatch-name">{x.label}</span>
+        {tag(x.price)}
+      </button>
+    );
+    // cloths with a `group` are listed under their collection's name, in the order the groups first appear
+    const groups = [...new Set(values.map((x) => x.group || ''))];
     control = (
-      <div className="swatches" role="radiogroup" aria-labelledby={`${id}-l`}>
-        {values.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            role="radio"
-            aria-checked={current === x.id}
-            className={`swatch-card ${current === x.id ? 'on' : ''}`}
-            onClick={() => onChange(optKey, x.id)}
-          >
-            <span className="swatch-chip" style={{ background: swatchBackground(x) }}>
-              <span className="swatch-check" aria-hidden="true">✓</span>
-            </span>
-            <span className="swatch-name">{x.label}</span>
-            {tag(x.price)}
-          </button>
+      <div className="swatch-groups" role="radiogroup" aria-labelledby={`${id}-l`}>
+        {groups.map((g) => (
+          <div className="swatch-group" key={g || 'all'}>
+            {g && <div className="swatch-group-name">{g}</div>}
+            <div className="swatches">{values.filter((x) => (x.group || '') === g).map(card)}</div>
+          </div>
         ))}
       </div>
     );

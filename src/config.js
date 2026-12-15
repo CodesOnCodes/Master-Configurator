@@ -9,16 +9,31 @@ export const BASE_PRICE = 349;
 // color: null means "keep the original grey of the photo".
 // color = the main yarn, yarn = the second yarn woven with it (melange), as real suitings are.
 // Patterns: stripe = chalk colour; optional period (px), lineWidth (px), alpha. See src/recolor.js.
+// group: the collection a cloth is listed under. Prices of the newer cloths are suggestions: the owner sets them.
+const PLAIN = { group: 'The plains' };
+const FANCY = { group: 'Stripes & checks' };
 export const FABRICS = [
-  v('grey', 'Light Grey', { color: null }),
-  v('navy', 'Navy Wool', { color: '#1d2740', yarn: '#2a3858' }),
-  v('charcoal', 'Charcoal', { color: '#383b41', yarn: '#4d5057' }),
-  v('black', 'Black', { color: '#17171a', yarn: '#232327', price: 30 }),
-  v('tan', 'Tan', { color: '#a88a66', yarn: '#917453', price: 20 }),
-  v('burgundy', 'Burgundy', { color: '#4d1f28', yarn: '#5e2a33', price: 35 }),
-  v('forest', 'Forest Green', { color: '#2a3d31', yarn: '#384c3e', price: 35 }),
-  v('grey-pin', 'Grey Pinstripe', { color: '#4c525b', yarn: '#5b616a', pattern: 'pinstripe', stripe: '#d4d7dc', price: 40 }),
-  v('navy-check', 'Navy Windowpane', { color: '#202a42', yarn: '#2b3756', pattern: 'check', stripe: '#8a9ab8', price: 40 }),
+  v('grey', 'Light Grey', { ...PLAIN, color: null }),
+  v('mid-grey', 'Mid Grey', { ...PLAIN, color: '#53565c', yarn: '#666970' }),
+  v('charcoal', 'Charcoal', { ...PLAIN, color: '#383b41', yarn: '#4d5057' }),
+  v('navy', 'Navy Wool', { ...PLAIN, color: '#1d2740', yarn: '#2a3858' }),
+  v('midnight', 'Midnight Blue', { ...PLAIN, color: '#141a28', yarn: '#1d2538', price: 30 }),
+  v('black', 'Black', { ...PLAIN, color: '#17171a', yarn: '#232327', price: 30 }),
+  v('brown', 'Chocolate Brown', { ...PLAIN, color: '#3b2b22', yarn: '#4a382c', price: 35 }),
+  v('tan', 'Tan', { ...PLAIN, color: '#a88a66', yarn: '#917453', price: 20 }),
+  v('olive', 'Olive', { ...PLAIN, color: '#4a4934', yarn: '#5a5840', price: 35 }),
+  v('forest', 'Forest Green', { ...PLAIN, color: '#2a3d31', yarn: '#384c3e', price: 35 }),
+  v('burgundy', 'Burgundy', { ...PLAIN, color: '#4d1f28', yarn: '#5e2a33', price: 35 }),
+  v('ivory', 'Ivory', { ...PLAIN, color: '#d6cdb9', yarn: '#c4b9a2', price: 35 }),
+  v('grey-pin', 'Grey Pinstripe', { ...FANCY, color: '#4c525b', yarn: '#5b616a', pattern: 'pinstripe', stripe: '#d4d7dc', price: 40 }),
+  v('navy-pin', 'Navy Pinstripe', { ...FANCY, color: '#1c2540', yarn: '#283456', pattern: 'pinstripe', stripe: '#c9d0dd', price: 40 }),
+  v('navy-chalk', 'Navy Chalk Stripe', {
+    ...FANCY, color: '#1e2638', yarn: '#2a3449', pattern: 'pinstripe', stripe: '#b9bfca',
+    period: 22, lineWidth: 1.4, soft: 1.2, alpha: 0.26, price: 45,
+  }),
+  v('navy-check', 'Navy Windowpane', { ...FANCY, color: '#202a42', yarn: '#2b3756', pattern: 'check', stripe: '#8a9ab8', price: 40 }),
+  v('glen', 'Prince of Wales', { ...FANCY, color: '#4a4d52', yarn: '#5a5d62', pattern: 'glen', stripe: '#c9cacc', over: '#5d7bb0', price: 55 }),
+  v('herringbone', 'Brown Herringbone', { ...FANCY, color: '#4a3d33', yarn: '#5a4b3f', pattern: 'herringbone', stripe: '#9c8b78', price: 50 }),
 ];
 
 export const TIES = [

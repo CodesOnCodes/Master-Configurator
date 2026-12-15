@@ -598,6 +598,12 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
 .price-tag { font: italic 500 14px var(--serif); color: var(--gold); letter-spacing: 0.02em; }
 
 /* Fabric swatches */
+.swatch-groups { display: flex; flex-direction: column; gap: 22px; }
+.swatch-group-name {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+  font: italic 500 17px var(--serif); color: var(--gold-hi); letter-spacing: 0.02em;
+}
+.swatch-group-name::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-strong), transparent); }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 14px; }
 .swatch-card {
   border: 1px solid var(--line);

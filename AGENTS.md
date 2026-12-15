@@ -17,7 +17,8 @@ builds the images with AI.
   Keep fabric colours muted, as real suitings are (saturated colours are what made the old ones look fake).
 - Each variant has a mask (`<key>.mask.png`): R = suit cloth (jacket + trousers), G = tie, B = outline flag, A = 255.
   Hair, skin, shirt and shoes are NOT in the mask and must never be recoloured.
-- Patterns (pinstripe, windowpane) are drawn procedurally as fine, soft, slightly broken chalk lines (`period`, `lineWidth`,
+- Patterns are drawn procedurally: pinstripe / chalk stripe (a pinstripe with a wider `period`, `lineWidth`, `soft`),
+  windowpane (`check`), Prince of Wales (`glen`, with an `over` overcheck colour) and `herringbone`. Lines are fine, soft, slightly broken chalk lines (`period`, `lineWidth`,
   `alpha` per fabric are optional). They shift a few pixels across folds (DRAPE, from a blurred copy of the shading), but do
   not follow the true body curvature or the lapel's angle (known limit).
 - "The garment" view (`src/components/Garment.jsx`) shows the same jackets as ghost-mannequin product photos, jacket and
@@ -63,6 +64,9 @@ builds the images with AI.
 
 ## Status
 Done: 30 on-model front jackets (5 layouts x notch/peak x slim/standard/wide), fabric + tie recolour, pricing, order spec.
+18 cloths in two collections (`group` in `FABRICS`: 'The plains', 'Stripes & checks'). The prices of the nine added later
+(Mid Grey, Midnight Blue, Chocolate Brown, Olive, Ivory, Navy Pinstripe, Navy Chalk Stripe, Prince of Wales, Brown
+Herringbone) are suggestions until the owner confirms them.
 30 ghost-mannequin product views (same keys) in "The garment" view, with a lining choice (7 colours, all priced 0 until the
 owner sets prices in `LININGS` in `src/config.js`; the lining is in the order spec).
 Known issues: the five `peak_slim` images look too like `notch_slim` (redo with a firmer prompt); faint leftover notch mark on some

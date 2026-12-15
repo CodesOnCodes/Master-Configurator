@@ -112,7 +112,7 @@ export const OPTIONS = {
   },
   tie: { label: 'Tie', type: 'color', default: 'red', preview: true, values: TIES },
   lining: { label: 'Lining', type: 'color', default: 'black', preview: true, values: LININGS },
-  // Back-view options. Priced 0 until the owner sets prices; not drawn until the back-view images exist.
+  // Back-view options. Free (confirmed by the owner); not drawn until the back-view images exist.
   vent: {
     label: 'Vents',
     type: 'choice',

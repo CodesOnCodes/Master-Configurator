@@ -101,7 +101,7 @@ for background); it shows with every model.
 Back view: prompts ready in `docs/prompts/model_back_prompts.md` (13 images, 1024x1536, made from the front master;
 the jacket covers the back pockets, so pockets, leg width and cuffs come from no-jacket images combined in code).
 Order options `vent` (none / centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trousers
-step) are in the order spec and summary, priced 0 until the owner sets prices; not drawn until the back images exist.
+step) are in the order spec and summary, free (confirmed by the owner); not drawn until the back images exist.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - trouser variants (slim, pleated, cuff), jacket pocket styles, on-model back view (vents, trouser back), waistcoat,
   inside/lining view (beyond the lining that shows at the front), shirt collars.

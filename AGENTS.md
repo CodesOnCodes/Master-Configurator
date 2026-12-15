@@ -95,7 +95,7 @@ two cloths' surcharges plus `SPLIT_CLOTH_FEE` ($20) in `src/config.js`.
 Known issues: the five `peak_slim` images look too like `notch_slim` (redo with a firmer prompt); faint leftover notch mark on some
 peak lapels; thin pink specks at the tie edge when the tie is white/black.
 Other models: switcher, tool and prompts done (see above). 5 models are in (`model_b` to `model_f`, from the owner's
-images); the chips are called "Model 1" to "Model 6" until the owner names them in `PEOPLE_LABELS`. Known: the shirt
+images); the chips are called "Model 1" to "Model 6" (confirmed by the owner; no names that refer to race). Known: the shirt
 collar's left half is see-through in some jacket pictures (it touches the white backdrop, so `process_model.py` took it
 for background); it shows with every model.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):

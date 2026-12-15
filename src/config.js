@@ -112,9 +112,22 @@ export const OPTIONS = {
   },
   tie: { label: 'Tie', type: 'color', default: 'red', preview: true, values: TIES },
   lining: { label: 'Lining', type: 'color', default: 'black', preview: true, values: LININGS },
+  // Back-view options. Priced 0 until the owner sets prices; not drawn until the back-view images exist.
+  vent: {
+    label: 'Vents',
+    type: 'choice',
+    default: 'side',
+    values: [v('none', 'No vent'), v('centre', 'Centre vent'), v('side', 'Side vents')],
+  },
 
   fit: { label: 'Trouser fit', type: 'choice', default: 'regular', values: [v('slim', 'Slim'), v('regular', 'Regular')] },
   pleats: { label: 'Pleats', type: 'choice', default: 'none', values: [v('none', 'Flat front'), v('single', 'Single pleat')] },
+  backPockets: {
+    label: 'Back pockets',
+    type: 'choice',
+    default: 'jetted',
+    values: [v('jetted', 'Jetted'), v('flap', 'Flap')],
+  },
   cuffs: { label: 'Hems', type: 'choice', default: 'no', values: [v('no', 'Plain hem'), v('yes', 'Cuffed')] },
   vest: {
     label: 'Waistcoat',
@@ -141,9 +154,9 @@ export const OPTIONS = {
 
 export const STEPS = [
   { id: 'fabric', label: 'Fabric', options: ['fabric'], note: 'The trousers can be cut from a different cloth in the Trousers step.' },
-  { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'lapel', 'lapelWidth', 'lining'] },
+  { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'lapel', 'lapelWidth', 'lining', 'vent'], note: 'Vents are at the back of the jacket: saved with the order, not drawn in the preview yet.' },
   { id: 'styling', label: 'Tie', options: ['tie'] },
-  { id: 'trousers', label: 'Trousers', options: ['trouserFabric', 'fit', 'pleats', 'cuffs', 'vest'], note: `A second cloth adds a ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, and the dearer cloth's surcharge applies (demo prices). Fit, pleats and hems are saved with the order but not drawn in the preview yet.` },
+  { id: 'trousers', label: 'Trousers', options: ['trouserFabric', 'fit', 'pleats', 'backPockets', 'cuffs', 'vest'], note: `A second cloth adds a ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, and the dearer cloth's surcharge applies (demo prices). Fit, pleats, back pockets and hems are saved with the order but not drawn in the preview yet.` },
   { id: 'size', label: 'Size', options: ['jacketSize', 'jacketLength', 'waist', 'trouserLength'] },
   { id: 'review', label: 'Review', options: [] },
 ];
@@ -225,8 +238,8 @@ export function buildOrderSpec(config) {
     createdAt: new Date().toISOString(),
     fabric: name('fabric'),
     trouserFabric: trouserCloth(config).label,
-    jacket: { style: name('style'), buttons: name('buttons'), lapel: name('lapel'), lapelWidth: name('lapelWidth'), lining: name('lining') },
-    trousers: { cloth: trouserCloth(config).label, fit: name('fit'), pleats: name('pleats'), hem: name('cuffs') },
+    jacket: { style: name('style'), buttons: name('buttons'), lapel: name('lapel'), lapelWidth: name('lapelWidth'), lining: name('lining'), vent: name('vent') },
+    trousers: { cloth: trouserCloth(config).label, fit: name('fit'), pleats: name('pleats'), backPockets: name('backPockets'), hem: name('cuffs') },
     waistcoat: config.vest === 'yes',
     tie: name('tie'),
     size: { jacketChest: config.jacketSize, jacketLength: name('jacketLength'), trouserWaist: config.waist, trouserLength: name('trouserLength') },

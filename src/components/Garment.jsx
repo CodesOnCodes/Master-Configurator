@@ -208,7 +208,7 @@ export default function Garment({ config, onChange, onClose }) {
           x: geo.trousers.cx + 0.12 * (geo.trousers.r - geo.trousers.l),
           y: geo.trousers.t + 0.3 * (geo.trousers.b - geo.trousers.t),
           title: split ? `Trousers in ${trousers.label}` : 'Matching trousers',
-          body: `${label('fit')} fit · ${label('pleats').toLowerCase()} · ${label('cuffs').toLowerCase()}`,
+          body: `${label('fit')} fit · ${label('pleats').toLowerCase()} · ${label('backPockets').toLowerCase()} back pockets · ${label('cuffs').toLowerCase()}`,
         },
       ].filter(Boolean)
     : [];

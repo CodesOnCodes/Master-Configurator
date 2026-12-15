@@ -4,6 +4,7 @@ import Garment from './components/Garment.jsx';
 import Preview from './components/Preview.jsx';
 import Summary from './components/Summary.jsx';
 import { STEPS, defaultConfig, formatPrice, normalize, priceBreakdown } from './config.js';
+import { hasPerson } from './people.js';
 
 // Which part of the suit the preview frames on each step (see VIEWS in Preview.jsx).
 const STEP_FOCUS = { fabric: 'full', jacket: 'jacket', styling: 'detail', trousers: 'trousers', size: 'full', review: 'full' };
@@ -76,6 +77,23 @@ export default function App({ onAddToCart }) {
   const [notices, setNotices] = useState([]);
   const [stepIdx, setStepIdx] = useState(0);
   const [showGarment, setShowGarment] = useState(false);
+  // which model (person) the suit is shown on: a viewing choice, not part of the order; remembered on this device
+  const [person, setPersonState] = useState(() => {
+    try {
+      const id = localStorage.getItem('mh-model');
+      return id && hasPerson(id) ? id : 'original';
+    } catch {
+      return 'original';
+    }
+  });
+  const setPerson = (id) => {
+    setPersonState(id);
+    try {
+      localStorage.setItem('mh-model', id);
+    } catch {
+      /* private mode: not remembered */
+    }
+  };
   const step = STEPS[stepIdx];
   const { total } = priceBreakdown(config);
   const shownTotal = useTween(total);
@@ -117,7 +135,7 @@ export default function App({ onAddToCart }) {
 
       <main className="layout">
         <section className="stage" aria-label="Preview">
-          <Preview config={config} focus={STEP_FOCUS[step.id] ?? 'full'} onShowGarment={() => setShowGarment(true)} />
+          <Preview config={config} focus={STEP_FOCUS[step.id] ?? 'full'} onShowGarment={() => setShowGarment(true)} person={person} onPerson={setPerson} />
         </section>
 
         <section className="panel" aria-label="Options">

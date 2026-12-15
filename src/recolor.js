@@ -293,14 +293,42 @@ function lightUp(col, s) {
  * Paint `fabric` on the cloth and `tie` on the mask's G channel (the lining in the garment view).
  * `trousers` (optional) is the trousers' own cloth; without it they match the jacket.
  * A fabric with `color: null` leaves the photo's own grey.
+ * `person` (optional, from loadPerson in src/people.js) swaps the model: his head and hands are laid over the
+ * picture first, shifted by `fit` ([[dx, dy] x 3] for head, left hand, right hand: where this jacket's sit
+ * against the master's), everywhere except on the jacket's own cloth and tie, which stay in front.
  */
-export function paint(canvas, data, fabric, tie, trousers = fabric) {
+export function paint(canvas, data, fabric, tie, trousers = fabric, person = null, fit = null) {
   const { w, h, img, mask, shade, soft, parts } = data;
   canvas.width = w;
   canvas.height = h;
   const out = new ImageData(new Uint8ClampedArray(img.data), w, h);
   const o = out.data;
   const m = mask.data;
+  if (person) {
+    const { idx, reg, wgt, px } = person;
+    for (let k = 0; k < idx.length; k++) {
+      const p = idx[k];
+      const f = fit[reg[k]];
+      const x = (p % w) + f[0], y = ((p / w) | 0) + f[1];
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const i = (y * w + x) * 4;
+      if (m[i] + m[i + 1] >= 254) continue; // all cloth or tie: the jacket is in front
+      // Beside the jacket's cloth keep the picture's own pixels: its soft edge (the layer fades in over 2 px),
+      // and the jacket's outermost pixels, which the cloth mask leaves out by up to ~5 px (grey, opaque).
+      const io = img.data;
+      const mx = Math.max(io[i], io[i + 1], io[i + 2]), mn = Math.min(io[i], io[i + 1], io[i + 2]);
+      const jacketLike = io[i + 3] > 128 && mx < 225 && mx - mn < 0.14 * mx;
+      let near = 1;
+      for (let r = 1; r <= (jacketLike ? 5 : 2) && near === 1; r++) {
+        const up = y >= r ? i - r * w * 4 : i, dn = y + r < h ? i + r * w * 4 : i;
+        const lf = x >= r ? i - r * 4 : i, rt = x + r < w ? i + r * 4 : i;
+        if (m[up] > 127 || m[dn] > 127 || m[lf] > 127 || m[rt] > 127) near = jacketLike || r === 1 ? 0 : 0.5;
+      }
+      if (!near) continue;
+      const z = wgt[k] * near, j = p * 4;
+      for (let c = 0; c < 4; c++) o[i + c] += (px[j + c] - o[i + c]) * z;
+    }
+  }
   noise();
   const fabJ = fabric.color ? fabricModel(fabric) : null;
   const fabT = trousers === fabric ? fabJ : trousers.color ? fabricModel(trousers) : null;

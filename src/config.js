@@ -45,6 +45,10 @@ export const TROUSER_FABRICS = [
   ...FABRICS.map((f) => ({ ...f, price: 0 })), // priced in priceBreakdown, with the jacket's cloth
 ];
 
+/* Names for the models (people) the customer can see the suit on, by the id their image was saved under
+ * (tools/process_people.py). A model without a name here is called "Model 2", "Model 3", ... in turn. */
+export const PEOPLE_LABELS = { original: 'Model 1' };
+
 export const TIES = [
   v('red', 'Red', { color: null, chip: '#a01c2c' }),
   v('navy', 'Navy', { color: '#1c2c52' }),

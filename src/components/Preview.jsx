@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { findValue, trouserCloth, twoCloths } from '../config.js';
 import { paint, loadVariant } from '../recolor.js';
 import { resolveVariant } from '../variants.js';
+import { PEOPLE, loadPerson, fitFor } from '../people.js';
 
 /* ------------------------------------------------------------------ zoom
  * A view is { s, x, y }: zoom factor and the point of the picture (0..1) shown at the centre.
@@ -49,7 +50,7 @@ function Emblem() {
   );
 }
 
-export default function Preview({ config, focus = 'full', onShowGarment }) {
+export default function Preview({ config, focus = 'full', onShowGarment, person = 'original', onPerson = () => {} }) {
   const canvases = [useRef(null), useRef(null)];
   const frontRef = useRef(0);
   const painted = useRef(false);
@@ -83,13 +84,13 @@ export default function Preview({ config, focus = 'full', onShowGarment }) {
     }
     const unveil = tailorRef.current && painted.current;
     const wait = unveil ? Math.max(0, TAILOR_MS - (performance.now() - tailorStart.current)) : 0;
-    Promise.all([loadVariant(variant.key), sleep(wait)]).then(([data]) => {
+    Promise.all([loadVariant(variant.key), loadPerson(person), sleep(wait)]).then(([data, who]) => {
       if (!alive) return;
       const prev = frontRef.current;
       const next = painted.current ? 1 - prev : prev;
       const el = canvases[next].current;
       if (!el) return;
-      paint(el, data, fabric, tie, trousers);
+      paint(el, data, fabric, tie, trousers, who, who && fitFor(variant.key));
       painted.current = true;
       frontRef.current = next;
       tailorRef.current = false;
@@ -104,7 +105,7 @@ export default function Preview({ config, focus = 'full', onShowGarment }) {
     return () => {
       alive = false;
     };
-  }, [variant.key, fabric, trousers, tie]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [variant.key, fabric, trousers, tie, person]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -------------------------------------------------------------- zoom state */
   const viewport = useRef(null);
@@ -296,18 +297,38 @@ export default function Preview({ config, focus = 'full', onShowGarment }) {
       <div className="stage-caption">
         <em key={`${fabric.id}-${trousers.id}`}>{cloth}</em>
         <span>{caption}</span>
-        <div className="views" role="group" aria-label="View">
-          {Object.entries(VIEWS).map(([id, v]) => (
-            <button
-              key={id}
-              type="button"
-              className={`view-chip ${sameView(view, clampView(v)) ? 'on' : ''}`}
-              aria-pressed={sameView(view, clampView(v))}
-              onClick={() => setView(v)}
-            >
-              {v.label}
-            </button>
-          ))}
+        <div className="stage-picks">
+          {PEOPLE.length > 1 && (
+            <div className="people" role="radiogroup" aria-label="Model">
+              <span className="people-label">Model</span>
+              {PEOPLE.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={person === m.id}
+                  aria-label={m.label}
+                  title={m.label}
+                  className={`person-chip ${person === m.id ? 'on' : ''}`}
+                  style={{ background: `radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.35), transparent 55%), ${m.chip}` }}
+                  onClick={() => onPerson(m.id)}
+                />
+              ))}
+            </div>
+          )}
+          <div className="views" role="group" aria-label="View">
+            {Object.entries(VIEWS).map(([id, v]) => (
+              <button
+                key={id}
+                type="button"
+                className={`view-chip ${sameView(view, clampView(v)) ? 'on' : ''}`}
+                aria-pressed={sameView(view, clampView(v))}
+                onClick={() => setView(v)}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>

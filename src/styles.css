@@ -434,7 +434,24 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
 }
 .stage-caption em { font: italic 500 21px var(--serif); color: #2a231a; animation: fadeup 0.6s var(--ease); }
 .stage-caption span { font-size: 10.5px; letter-spacing: 0.22em; text-transform: uppercase; }
-.views { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+.stage-picks { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; margin-top: 10px; }
+.views { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+/* The model (person) the suit is shown on: small skin-tone chips. */
+.people { display: flex; align-items: center; gap: 7px; padding-right: 16px; border-right: 1px solid rgba(138, 106, 53, 0.28); }
+.stage-caption .people-label { margin-right: 4px; font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase; color: #7a6a52; }
+.person-chip {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+}
+.person-chip:hover { transform: translateY(-2px); }
+.person-chip.on { box-shadow: 0 0 0 2px #f5efe3, 0 0 0 3px var(--gold-lo); }
+.person-chip:focus-visible { outline: 2px solid var(--gold-lo); outline-offset: 3px; }
 .view-chip {
   padding: 5px 11px;
   border: 1px solid rgba(138, 106, 53, 0.32);

@@ -23,6 +23,15 @@ builds the images with AI.
   widens downward, jacket above trousers in every column, the clearer front mirrored onto the fainter one).
   Run:  `npm run parts` (`--only key1,key2`) after `tools/process_model.py` changes a picture, then check the seam by eye.
   In the garment view the trousers are everything right of the report's `split`.
+- Other models (people): one AI image per model, made from the raw master with only face, head, hair, neck and
+  hand skin changed (`docs/prompts/model_people_prompts.md`). `tools/process_people.py` aligns it on the SUIT (not
+  the head, so fuller hair does not shrink him), keeps the head/neck/collar and hands as a layer
+  (`src/assets/people/<id>.webp`, cloth pixels filled from their neighbours), writes `zone.png` (R head, G left
+  hand, B right hand, 0 on the master's cloth and tie), `fit.json` (each variant's head and hands shift against the
+  master, a few px) and `report.json` (chip colour, warnings). Run:  `npm run people -- "<folder>"` (`--only`,
+  `--clean`). The page (`src/people.js`, `paint`'s `person` argument) lays the layer over the jacket picture
+  everywhere except the variant's own cloth and tie. The model is a viewing choice, not part of the order;
+  names in `PEOPLE_LABELS` (`src/config.js`).
 - Patterns are drawn procedurally: pinstripe / chalk stripe (a pinstripe with a wider `period`, `lineWidth`, `soft`),
   windowpane (`check`), Prince of Wales (`glen`, with an `over` overcheck colour) and `herringbone`. Lines are fine, soft, slightly broken chalk lines (`period`, `lineWidth`,
   `alpha` per fabric are optional). They shift a few pixels across folds (DRAPE, from a blurred copy of the shading), but do
@@ -64,6 +73,7 @@ builds the images with AI.
   cloth the trousers are cut from), (for example buttons hidden by style, waistcoat disabled with double-breasted), prices
   (`BASE_PRICE`, extras), `buildOrderSpec`.
 - `src/variants.js`: variant discovery and nearest-match.
+- `src/people.js`: the models (people) found in `src/assets/people/`, their layers and per-variant fit.
 - `src/components/Garment.jsx`: "The garment" view (ghost mannequin). Detail points are placed from each variant's own mask.
 - `src/components/Preview.jsx`: canvas, approximate badge, zoom (wheel, click, drag, pinch; framings in `VIEWS`, chosen per step by
   `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS`). `src/recolor.js`: recolouring. `src/swatch.js`: the cloth chips
@@ -82,7 +92,9 @@ Known issues: the five `peak_slim` images look too like `notch_slim` (redo with 
 peak lapels; thin pink specks at the tie edge when the tie is white/black.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - trouser variants (slim, pleated, cuff), jacket pocket styles, on-model back view (vents, trouser back), waistcoat,
-  inside/lining view (beyond the lining that shows at the front), shirt collars, other skin-tone models (head/hands layer).
+  inside/lining view (beyond the lining that shows at the front), shirt collars.
+- Other models: the switcher, tool and prompts are built and were tested with a stand-in; the model images
+  themselves are not made yet (the "Model" chips appear once there is at least one).
 - Later: order backend or admin sheet for the tailor, payments (Paystack/Flutterwave/Stripe), WhatsApp order option, hosting (Vercel),
   sizing guide, licence check on commercial use of AI-generated images.
 

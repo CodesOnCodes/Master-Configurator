@@ -1,4 +1,4 @@
-import { OPTIONS, formatPrice, visibleValues } from '../config.js';
+import { OPTIONS, findValue, formatPrice, visibleValues } from '../config.js';
 import { swatchBackground } from '../swatch.js';
 
 const tag = (p) => (p ? <span className="price-tag">+{formatPrice(p)}</span> : null);
@@ -32,7 +32,7 @@ export default function OptionGroup({ optKey, config, onChange }) {
         className={`swatch-card ${current === x.id ? 'on' : ''}`}
         onClick={() => onChange(optKey, x.id)}
       >
-        <span className="swatch-chip" style={{ background: swatchBackground(x) }}>
+        <span className={`swatch-chip ${x.sameAs ? 'same' : ''}`} style={{ background: swatchBackground(x.sameAs ? findValue(x.sameAs, config[x.sameAs]) : x) }}>
           <span className="swatch-check" aria-hidden="true">✓</span>
         </span>
         <span className="swatch-name">{x.label}</span>

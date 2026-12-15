@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { findValue } from '../config.js';
+import { findValue, trouserCloth, twoCloths } from '../config.js';
 import { paint, loadVariant } from '../recolor.js';
 import { resolveVariant } from '../variants.js';
 
@@ -63,6 +63,8 @@ export default function Preview({ config, focus = 'full', onShowGarment }) {
   const { variant, exact } = resolveVariant(config);
   const fabric = findValue('fabric', config.fabric);
   const tie = findValue('tie', config.tie);
+  const trousers = trouserCloth(config);
+  const cloth = twoCloths(config) ? `${fabric.label} jacket, ${trousers.label} trousers` : fabric.label;
 
   const caption = [
     findValue('style', config.style)?.label,
@@ -87,7 +89,7 @@ export default function Preview({ config, focus = 'full', onShowGarment }) {
       const next = painted.current ? 1 - prev : prev;
       const el = canvases[next].current;
       if (!el) return;
-      paint(el, data, fabric, tie);
+      paint(el, data, fabric, tie, trousers);
       painted.current = true;
       frontRef.current = next;
       tailorRef.current = false;
@@ -102,7 +104,7 @@ export default function Preview({ config, focus = 'full', onShowGarment }) {
     return () => {
       alive = false;
     };
-  }, [variant.key, fabric, tie]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [variant.key, fabric, trousers, tie]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -------------------------------------------------------------- zoom state */
   const viewport = useRef(null);
@@ -263,7 +265,7 @@ export default function Preview({ config, focus = 'full', onShowGarment }) {
               style={i === front && mode === 'unveil' ? wipe : undefined}
               className={`stage-canvas ${i === front ? `is-front ${mode}` : ''} ${i === under ? 'is-under' : ''}`}
               role={i === front ? 'img' : undefined}
-              aria-label={i === front ? `Suit preview: ${fabric.label}, ${caption}` : undefined}
+              aria-label={i === front ? `Suit preview: ${cloth}, ${caption}` : undefined}
               aria-hidden={i === front ? undefined : true}
             />
           ))}
@@ -292,7 +294,7 @@ export default function Preview({ config, focus = 'full', onShowGarment }) {
       </div>
 
       <div className="stage-caption">
-        <em key={fabric.id}>{fabric.label}</em>
+        <em key={`${fabric.id}-${trousers.id}`}>{cloth}</em>
         <span>{caption}</span>
         <div className="views" role="group" aria-label="View">
           {Object.entries(VIEWS).map(([id, v]) => (

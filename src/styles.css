@@ -648,6 +648,8 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
 }
 .swatch-card:hover .swatch-chip::after,
 .swatch-card.on .swatch-chip::after { transform: translateX(120%); }
+/* "Same as the jacket": the jacket's cloth, marked with a fine gold inner frame. */
+.swatch-chip.same { outline: 1px solid rgba(201, 169, 110, 0.55); outline-offset: -7px; }
 .swatch-check {
   position: absolute;
   top: 6px;
@@ -1090,6 +1092,7 @@ summary:hover { color: var(--gold-hi); }
 }
 .rail-chip.silk::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.5), transparent 46%); }
 .rail-chip:hover { transform: translateY(-3px); }
+.rail-chip.same { outline: 1px dashed rgba(201, 169, 110, 0.7); outline-offset: 3px; }
 .rail-chip.on { transform: scale(1.12); box-shadow: 0 0 0 2px var(--noir), 0 0 0 3px var(--gold), 0 0 16px rgba(201, 169, 110, 0.5); }
 .rail-total { align-items: flex-end; }
 .rail-total strong {

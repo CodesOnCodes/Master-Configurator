@@ -9,7 +9,8 @@
     "build:single": "vite build --mode single",
     "preview": "vite preview",
     "images": "python3 -I tools/process_model.py",
-    "ghost": "python3 -I tools/process_ghost.py"
+    "ghost": "python3 -I tools/process_ghost.py",
+    "parts": "python3 -I tools/split_parts.py"
   },
   "dependencies": {
     "react": "^18.3.1",

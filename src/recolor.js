@@ -11,6 +11,13 @@
 //    drawn as their weaves; all of them shift with the folds
 //    (they follow a blurred copy of the photo's shading), so they drape instead of sitting on top.
 
+//
+// Jacket and trousers can be cut from two different cloths. Which pixels are trousers: on the model, the
+// variant's `<key>.parts.png` (made by tools/split_parts.py; 255 = trousers, soft one-pixel seam); in the
+// garment view, everything right of the report's `split` x (the jacket and trousers lie apart there).
+
+import ghostLayout from './assets/ghost_report.json';
+
 // Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own).
 const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*'], { eager: true, query: '?url', import: 'default' });
 const urlFor = (set, key, ext) => urls[`./assets/${set}/${key}.${ext}`];
@@ -89,11 +96,25 @@ export function loadVariant(key, set = 'suits') {
   if (!cache.has(id)) {
     cache.set(
       id,
-      Promise.all([loadImg(urlFor(set, key, 'webp')), loadImg(urlFor(set, key, 'mask.png'))]).then(([a, b]) => {
+      Promise.all([
+        loadImg(urlFor(set, key, 'webp')),
+        loadImg(urlFor(set, key, 'mask.png')),
+        urlFor(set, key, 'parts.png') ? loadImg(urlFor(set, key, 'parts.png')) : null,
+      ]).then(([a, b, c]) => {
         const img = pixels(a);
         const mask = pixels(b);
         const shade = shadeMap(img, mask);
-        return { w: img.width, h: img.height, img, mask, shade, soft: blur(shade, img.width, img.height, 16) };
+        const w = img.width, h = img.height;
+        // trousers share per pixel, 0..255
+        const parts = new Uint8Array(w * h);
+        if (c) {
+          const d = pixels(c).data;
+          for (let p = 0; p < w * h; p++) parts[p] = d[p * 4];
+        } else if (set === 'ghost') {
+          const x0 = Math.round((ghostLayout.split * w) / ghostLayout.width);
+          for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
+        }
+        return { w, h, img, mask, shade, parts, soft: blur(shade, w, h, 16) };
       }),
     );
   }
@@ -231,23 +252,71 @@ function weave(fab, x, y) {
   }
 }
 
-export function paint(canvas, data, fabric, tie) {
-  const { w, h, img, mask, shade, soft } = data;
+// the cloth colour (linear light, before shading) of fabric model `fab` at pixel p into `col`
+function clothColor(fab, p, x, y, soft, col) {
+  const ni = (y & (N - 1)) * N + (x & (N - 1));
+  // melange: mix the two yarns per fibre, plus faint cloudiness
+  const t = 0.5 + 0.5 * FINE[ni] * 1.6;
+  const mix = MELANGE * (t < 0 ? 0 : t > 1 ? 1 : t);
+  const cloud = 1 + CLOUD * CLOUDS[((y >> 1) & (N - 1)) * N + ((x >> 1) & (N - 1))];
+  for (let c = 0; c < 3; c++) col[c] = (fab.a[c] + (fab.b[c] - fab.a[c]) * mix) * cloud;
+  // chalk lines, shifted across folds so they drape with the cloth
+  if (fab.pattern) {
+    const shift = (soft[p] - 1) * DRAPE;
+    const cov = weave(fab, x + shift, y - shift * 0.6);
+    if (cov > 0) {
+      // a chalk line is a yarn, not paint: it breaks up a little along its length
+      const broken = fab.pattern === 'pinstripe' || fab.pattern === 'check'
+        ? 0.72 + 0.28 * CLOUDS[((y * 3) & (N - 1)) * N + ((((x / fab.period) | 0) * 37) & (N - 1))]
+        : 1;
+      const a = fab.alpha * cov * broken;
+      for (let c = 0; c < 3; c++) col[c] += (fab.chalk[c] - col[c]) * a;
+    }
+    if (OVER[0] > 0) {
+      const a = 0.45 * OVER[0];
+      for (let c = 0; c < 3; c++) col[c] += (fab.over[c] - col[c]) * a;
+    }
+  }
+}
+
+// light: multiply the cloth colour by the shade, let highlights go silvery and the deepest folds lose
+// some colour; result in sRGB 0..255 into `col`
+function lightUp(col, s) {
+  let r = col[0] * s, g = col[1] * s, b = col[2] * s;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const grey = s > 1 ? Math.min(1, (s - 1) / 0.35) * SILVER : s < 0.5 ? ((0.5 - s) / 0.5) * SHADOW_GREY : 0;
+  if (grey > 0) { r += (lum - r) * grey; g += (lum - g) * grey; b += (lum - b) * grey; }
+  col[0] = toSrgb(r); col[1] = toSrgb(g); col[2] = toSrgb(b);
+}
+
+/**
+ * Paint `fabric` on the cloth and `tie` on the mask's G channel (the lining in the garment view).
+ * `trousers` (optional) is the trousers' own cloth; without it they match the jacket.
+ * A fabric with `color: null` leaves the photo's own grey.
+ */
+export function paint(canvas, data, fabric, tie, trousers = fabric) {
+  const { w, h, img, mask, shade, soft, parts } = data;
   canvas.width = w;
   canvas.height = h;
   const out = new ImageData(new Uint8ClampedArray(img.data), w, h);
   const o = out.data;
   const m = mask.data;
   noise();
-  const fab = fabric.color ? fabricModel(fabric) : null;
+  const fabJ = fabric.color ? fabricModel(fabric) : null;
+  const fabT = trousers === fabric ? fabJ : trousers.color ? fabricModel(trousers) : null;
+  const two = fabT !== fabJ;
   const tl = tie.color ? lin3(tie.color) : null;
-  const col = [0, 0, 0];
+  const cj = [0, 0, 0];
+  const ct = [0, 0, 0];
 
   for (let p = 0, i = 0; p < w * h; p++, i += 4) {
     const fm = m[i] / 255;
     const tm = m[i + 1] / 255;
+    // share of this pixel that is trousers (only matters when they have their own cloth)
+    const q = two ? parts[p] / 255 : 0;
+    const usesJ = q < 1 && fabJ, usesT = q > 0 && fabT;
     // where cloth and tie/lining meet, a pixel can belong partly to each (R + G <= 255): blend both
-    const doF = fm > 0 && fab;
+    const doF = fm > 0 && (usesJ || usesT);
     const doT = tm > 0 && tl;
     if (!doF && !doT) continue;
     const s = shade[p];
@@ -256,37 +325,13 @@ export function paint(canvas, data, fabric, tie) {
     const keep = Math.max(0, 1 - wf - wt);
     if (doF) {
       const x = p % w, y = (p / w) | 0;
-      const ni = (y & (N - 1)) * N + (x & (N - 1));
-      // melange: mix the two yarns per fibre, plus faint cloudiness
-      const t = 0.5 + 0.5 * FINE[ni] * 1.6;
-      const mix = MELANGE * (t < 0 ? 0 : t > 1 ? 1 : t);
-      const cloud = 1 + CLOUD * CLOUDS[((y >> 1) & (N - 1)) * N + ((x >> 1) & (N - 1))];
-      for (let c = 0; c < 3; c++) col[c] = (fab.a[c] + (fab.b[c] - fab.a[c]) * mix) * cloud;
-      // chalk lines, shifted across folds so they drape with the cloth
-      if (fab.pattern) {
-        const shift = (soft[p] - 1) * DRAPE;
-        const cov = weave(fab, x + shift, y - shift * 0.6);
-        if (cov > 0) {
-          // a chalk line is a yarn, not paint: it breaks up a little along its length
-          const broken = fab.pattern === 'pinstripe' || fab.pattern === 'check'
-            ? 0.72 + 0.28 * CLOUDS[((y * 3) & (N - 1)) * N + ((((x / fab.period) | 0) * 37) & (N - 1))]
-            : 1;
-          const a = fab.alpha * cov * broken;
-          for (let c = 0; c < 3; c++) col[c] += (fab.chalk[c] - col[c]) * a;
-        }
-        if (OVER[0] > 0) {
-          const a = 0.45 * OVER[0];
-          for (let c = 0; c < 3; c++) col[c] += (fab.over[c] - col[c]) * a;
-        }
+      // a cloth left as the photo's own grey keeps the photo's pixel
+      if (fabJ && q < 1) { clothColor(fabJ, p, x, y, soft, cj); lightUp(cj, s); } else { cj[0] = o[i]; cj[1] = o[i + 1]; cj[2] = o[i + 2]; }
+      if (q > 0) {
+        if (fabT) { clothColor(fabT, p, x, y, soft, ct); lightUp(ct, s); } else { ct[0] = o[i]; ct[1] = o[i + 1]; ct[2] = o[i + 2]; }
+        for (let c = 0; c < 3; c++) cj[c] += (ct[c] - cj[c]) * q;
       }
-      // light: multiply, then let highlights go silvery and the deepest folds lose some colour
-      let r = col[0] * s, g = col[1] * s, b = col[2] * s;
-      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      let grey = s > 1 ? Math.min(1, (s - 1) / 0.35) * SILVER : s < 0.5 ? ((0.5 - s) / 0.5) * SHADOW_GREY : 0;
-      if (grey > 0) { r += (lum - r) * grey; g += (lum - g) * grey; b += (lum - b) * grey; }
-      o[i] = o[i] * keep + toSrgb(r) * wf;
-      o[i + 1] = o[i + 1] * keep + toSrgb(g) * wf;
-      o[i + 2] = o[i + 2] * keep + toSrgb(b) * wf;
+      for (let c = 0; c < 3; c++) o[i + c] = o[i + c] * keep + cj[c] * wf;
       if (doT) for (let c = 0; c < 3; c++) o[i + c] += toSrgb(tl[c] * s) * wt;
     } else {
       for (let c = 0; c < 3; c++) o[i + c] = o[i + c] * keep + toSrgb(tl[c] * s) * wt;

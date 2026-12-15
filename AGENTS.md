@@ -17,6 +17,12 @@ builds the images with AI.
   Keep fabric colours muted, as real suitings are (saturated colours are what made the old ones look fake).
 - Each variant has a mask (`<key>.mask.png`): R = suit cloth (jacket + trousers), G = tie, B = outline flag, A = 255.
   Hair, skin, shirt and shoes are NOT in the mask and must never be recoloured.
+- Jacket and trousers can be cut from two cloths. Each on-model variant also has `<key>.parts.png` (greyscale, 255 =
+  trousers, 0 = jacket, one-pixel soft seam; a new file beside the picture and mask, which are unchanged), made by
+  `tools/split_parts.py` (watershed between jacket and trouser seeds, then shape rules: the arch between the fronts only
+  widens downward, jacket above trousers in every column, the clearer front mirrored onto the fainter one).
+  Run:  `npm run parts` (`--only key1,key2`) after `tools/process_model.py` changes a picture, then check the seam by eye.
+  In the garment view the trousers are everything right of the report's `split`.
 - Patterns are drawn procedurally: pinstripe / chalk stripe (a pinstripe with a wider `period`, `lineWidth`, `soft`),
   windowpane (`check`), Prince of Wales (`glen`, with an `over` overcheck colour) and `herringbone`. Lines are fine, soft, slightly broken chalk lines (`period`, `lineWidth`,
   `alpha` per fabric are optional). They shift a few pixels across folds (DRAPE, from a blurred copy of the shading), but do
@@ -54,7 +60,8 @@ builds the images with AI.
 - `npm run build` for the website, `npm run build:single` (`vite build --mode single`) for one self-contained HTML file.
 
 ## Code map
-- `src/config.js`: options, steps, rules (for example buttons hidden by style, waistcoat disabled with double-breasted), prices
+- `src/config.js`: options, steps, rules, `trouserFabric` ('match' or a cloth; `trouserCloth(config)` gives the
+  cloth the trousers are cut from), (for example buttons hidden by style, waistcoat disabled with double-breasted), prices
   (`BASE_PRICE`, extras), `buildOrderSpec`.
 - `src/variants.js`: variant discovery and nearest-match.
 - `src/components/Garment.jsx`: "The garment" view (ghost mannequin). Detail points are placed from each variant's own mask.
@@ -69,6 +76,8 @@ Done: 30 on-model front jackets (5 layouts x notch/peak x slim/standard/wide), f
 18 cloths in two collections (`group` in `FABRICS`: 'The plains', 'Stripes & checks'); prices confirmed by the owner.
 30 ghost-mannequin product views (same keys) in "The garment" view, with a lining choice (7 colours, all priced 0 until the
 owner sets prices in `LININGS` in `src/config.js`; the lining is in the order spec).
+Trousers in their own cloth (both views, order spec, summary). DEMO PRICING, not confirmed by the owner: the dearer of the
+two cloths' surcharges plus `SPLIT_CLOTH_FEE` ($20) in `src/config.js`.
 Known issues: the five `peak_slim` images look too like `notch_slim` (redo with a firmer prompt); faint leftover notch mark on some
 peak lapels; thin pink specks at the tie edge when the tie is white/black.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):

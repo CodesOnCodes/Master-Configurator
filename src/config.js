@@ -36,6 +36,15 @@ export const FABRICS = [
   v('herringbone', 'Brown Herringbone', { ...FANCY, color: '#4a3d33', yarn: '#5a4b3f', pattern: 'herringbone', stripe: '#9c8b78', price: 50 }),
 ];
 
+/* Trousers in their own cloth. DEMO PRICING, to be replaced once the owner sets the real prices: the dearer of
+ * the two cloths' surcharges, plus a flat fee for cutting the suit from two cloths. */
+export const SPLIT_CLOTH_FEE = 20;
+export const TROUSER_FABRICS = [
+  // its chip shows whatever the jacket's cloth is (`sameAs`)
+  v('match', 'Same as the jacket', { color: null, sameAs: 'fabric' }),
+  ...FABRICS.map((f) => ({ ...f, price: 0 })), // priced in priceBreakdown, with the jacket's cloth
+];
+
 export const TIES = [
   v('red', 'Red', { color: null, chip: '#a01c2c' }),
   v('navy', 'Navy', { color: '#1c2c52' }),
@@ -62,6 +71,7 @@ const sizes = (list) => list.map((s) => v(String(s), String(s)));
 // Order matters: an option may depend on any option above it.
 export const OPTIONS = {
   fabric: { label: 'Fabric', type: 'swatch', default: 'grey', preview: true, values: FABRICS },
+  trouserFabric: { label: 'Trouser cloth', type: 'swatch', default: 'match', preview: true, values: TROUSER_FABRICS },
   style: {
     label: 'Jacket style',
     type: 'choice',
@@ -126,15 +136,23 @@ export const OPTIONS = {
 };
 
 export const STEPS = [
-  { id: 'fabric', label: 'Fabric', options: ['fabric'] },
+  { id: 'fabric', label: 'Fabric', options: ['fabric'], note: 'The trousers can be cut from a different cloth in the Trousers step.' },
   { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'lapel', 'lapelWidth', 'lining'] },
   { id: 'styling', label: 'Tie', options: ['tie'] },
-  { id: 'trousers', label: 'Trousers', options: ['fit', 'pleats', 'cuffs', 'vest'], note: 'These choices are saved with the order but not drawn in the preview yet.' },
+  { id: 'trousers', label: 'Trousers', options: ['trouserFabric', 'fit', 'pleats', 'cuffs', 'vest'], note: `A second cloth adds a ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, and the dearer cloth's surcharge applies (demo prices). Fit, pleats and hems are saved with the order but not drawn in the preview yet.` },
   { id: 'size', label: 'Size', options: ['jacketSize', 'jacketLength', 'waist', 'trouserLength'] },
   { id: 'review', label: 'Review', options: [] },
 ];
 
 export const findValue = (key, id) => OPTIONS[key].values.find((x) => x.id === id);
+
+/** The cloth the trousers are cut from: the jacket's, unless another one was chosen. */
+export const trouserCloth = (config) =>
+  config.trouserFabric && config.trouserFabric !== 'match' && config.trouserFabric !== config.fabric
+    ? findValue('fabric', config.trouserFabric) ?? findValue('fabric', config.fabric)
+    : findValue('fabric', config.fabric);
+/** True when jacket and trousers are cut from two different cloths. */
+export const twoCloths = (config) => trouserCloth(config).id !== config.fabric;
 
 /* ------------------------------------------------------------------ rules
  * A rule returns null (available), { hidden: true } (not shown) or
@@ -179,7 +197,16 @@ export function normalize(input = {}, changedKey) {
 export function priceBreakdown(config) {
   const items = [{ label: config.vest === 'yes' ? 'Three-piece suit base' : 'Two-piece suit base', amount: BASE_PRICE }];
   for (const [key, opt] of Object.entries(OPTIONS)) {
+    if (key === 'trouserFabric') continue; // priced with the jacket's cloth below
     const val = findValue(key, config[key]);
+    if (key === 'fabric' && twoCloths(config)) {
+      // demo pricing: the dearer cloth's surcharge, plus a fee for cutting from two cloths
+      const tr = trouserCloth(config);
+      const dear = (tr.price ?? 0) > (val.price ?? 0) ? tr : val;
+      if (dear.price) items.push({ label: `Cloth: ${dear.label} (the dearer of the two)`, amount: dear.price });
+      items.push({ label: 'Jacket and trousers in two cloths', amount: SPLIT_CLOTH_FEE });
+      continue;
+    }
     if (val?.price) items.push({ label: `${opt.label}: ${val.label}`, amount: val.price });
   }
   return { items, total: items.reduce((s, i) => s + i.amount, 0) };
@@ -193,8 +220,9 @@ export function buildOrderSpec(config) {
     version: 1,
     createdAt: new Date().toISOString(),
     fabric: name('fabric'),
+    trouserFabric: trouserCloth(config).label,
     jacket: { style: name('style'), buttons: name('buttons'), lapel: name('lapel'), lapelWidth: name('lapelWidth'), lining: name('lining') },
-    trousers: { fit: name('fit'), pleats: name('pleats'), hem: name('cuffs') },
+    trousers: { cloth: trouserCloth(config).label, fit: name('fit'), pleats: name('pleats'), hem: name('cuffs') },
     waistcoat: config.vest === 'yes',
     tie: name('tie'),
     size: { jacketChest: config.jacketSize, jacketLength: name('jacketLength'), trouserWaist: config.waist, trouserLength: name('trouserLength') },

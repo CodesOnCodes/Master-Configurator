@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FABRICS, LININGS, findValue, formatPrice, priceBreakdown } from '../config.js';
+import { FABRICS, LININGS, findValue, formatPrice, priceBreakdown, trouserCloth, twoCloths } from '../config.js';
 import { paint, loadVariant } from '../recolor.js';
 import { GHOST_VARIANTS, resolveVariant } from '../variants.js';
 import layout from '../assets/ghost_report.json';
@@ -54,6 +54,8 @@ function measure({ img, mask, w, h }) {
 export default function Garment({ config, onChange, onClose }) {
   const { variant } = resolveVariant(config, GHOST_VARIANTS);
   const fabric = findValue('fabric', config.fabric);
+  const trousers = trouserCloth(config);
+  const split = twoCloths(config);
   const lining = findValue('lining', config.lining);
   const label = (k) => findValue(k, config[k])?.label ?? '';
   const { total } = priceBreakdown(config);
@@ -77,7 +79,7 @@ export default function Garment({ config, onChange, onClose }) {
     loadVariant(variant.key, 'ghost').then((data) => {
       if (!alive) return;
       if (!source.current) source.current = document.createElement('canvas');
-      paint(source.current, data, fabric, lining);
+      paint(source.current, data, fabric, lining, trousers);
       const g = measure(data);
       const cr = crops(g);
       const next = ready ? 1 - frontRef.current : frontRef.current;
@@ -100,7 +102,7 @@ export default function Garment({ config, onChange, onClose }) {
     return () => {
       alive = false;
     };
-  }, [variant.key, fabric, lining]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [variant.key, fabric, trousers, lining]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dialog behaviour: Escape closes, page behind does not scroll, focus starts on the close button.
   const close = () => {
@@ -205,7 +207,7 @@ export default function Garment({ config, onChange, onClose }) {
           piece: 'trousers',
           x: geo.trousers.cx + 0.12 * (geo.trousers.r - geo.trousers.l),
           y: geo.trousers.t + 0.3 * (geo.trousers.b - geo.trousers.t),
-          title: 'Matching trousers',
+          title: split ? `Trousers in ${trousers.label}` : 'Matching trousers',
           body: `${label('fit')} fit · ${label('pleats').toLowerCase()} · ${label('cuffs').toLowerCase()}`,
         },
       ].filter(Boolean)
@@ -297,7 +299,7 @@ export default function Garment({ config, onChange, onClose }) {
       <footer className="garment-rails">
         <div className="rail">
           <span className="rail-label">
-            Cloth <em>{fabric.label}</em>
+            {split ? 'Jacket' : 'Cloth'} <em>{fabric.label}</em>
           </span>
           <div className="rail-items" role="radiogroup" aria-label="Cloth">
             {FABRICS.map((f) => (
@@ -311,6 +313,36 @@ export default function Garment({ config, onChange, onClose }) {
                 className={`rail-chip ${config.fabric === f.id ? 'on' : ''}`}
                 style={{ background: swatchBackground(f) }}
                 onClick={() => onChange('fabric', f.id)}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="rail">
+          <span className="rail-label">
+            Trousers <em>{split ? trousers.label : 'Same cloth'}</em>
+          </span>
+          <div className="rail-items" role="radiogroup" aria-label="Trouser cloth">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!split}
+              aria-label="Same as the jacket"
+              title="Same as the jacket"
+              className={`rail-chip same ${!split ? 'on' : ''}`}
+              style={{ background: swatchBackground(fabric) }}
+              onClick={() => onChange('trouserFabric', 'match')}
+            />
+            {FABRICS.filter((f) => f.id !== config.fabric).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                role="radio"
+                aria-checked={split && trousers.id === f.id}
+                aria-label={f.label}
+                title={f.label}
+                className={`rail-chip ${split && trousers.id === f.id ? 'on' : ''}`}
+                style={{ background: swatchBackground(f) }}
+                onClick={() => onChange('trouserFabric', f.id)}
               />
             ))}
           </div>

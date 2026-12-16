@@ -33,6 +33,10 @@ const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.
 // The tailoring moment lasts at least this long, so it reads as a transition and not a flicker.
 const TAILOR_MS = 1150;
 const UNVEIL_MS = 1200;
+// Front <-> back: 'turn' (the man narrows as if turning side-on, a shadow passes, the other side opens out) or
+// 'fade' (a soft cross-fade). A page address ending in ?turn=fade or ?turn=turn picks one, to compare them.
+const TURN_STYLE = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('turn')) || 'turn';
+const TURN_MS = 900;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function Emblem() {
@@ -58,6 +62,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
   const prevKey = useRef(null);
   const tailorRef = useRef(false);
   const tailorStart = useRef(0);
+  const paintedSide = useRef(null);
   const [front, setFront] = useState(0);
   const [under, setUnder] = useState(null); // old picture kept visible while the new one is unveiled over it
   const [mode, setMode] = useState('fade');
@@ -128,8 +133,12 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
       painted.current = true;
       frontRef.current = next;
       tailorRef.current = false;
-      setMode(unveil ? 'unveil' : 'fade');
-      setUnder(unveil ? prev : null);
+      // turning between front and back (not on the first picture, nor with less motion asked for)
+      const turn = !unveil && TURN_STYLE === 'turn' && paintedSide.current && paintedSide.current !== shownSide && !reducedMotion();
+      paintedSide.current = shownSide;
+      setMode(unveil ? 'unveil' : turn ? 'turn' : 'fade');
+      setUnder(unveil || turn ? prev : null);
+      if (turn) setTimeout(() => setUnder((u) => (u === prev ? null : u)), TURN_MS + 50);
       setFront(next);
       setTailoring((t) => (t ? 'out' : false)); // the veil fades away while the new jacket is unveiled
       setTimeout(() => setTailoring((t) => (t === 'out' ? false : t)), 550);
@@ -335,14 +344,14 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
               key={i}
               ref={r}
               style={i === front && mode === 'unveil' ? wipe : undefined}
-              className={`stage-canvas ${i === front ? `is-front ${mode}` : ''} ${i === under ? 'is-under' : ''}`}
+              className={`stage-canvas ${i === front ? `is-front ${mode}` : ''} ${i === under ? `is-under ${mode === 'turn' ? 'turn-out' : ''}` : ''}`}
               role={i === front ? 'img' : undefined}
               aria-label={i === front ? `Suit preview: ${cloth}, ${caption}` : undefined}
               aria-hidden={i === front ? undefined : true}
             />
           ))}
         </div>
-        {under !== null && (
+        {under !== null && mode === 'unveil' && (
           // A gold seam travels down with the unveil; placed outside the zoom so it stays a hairline.
           <span
             key={`seam-${front}`}

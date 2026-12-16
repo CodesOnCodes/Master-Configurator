@@ -247,6 +247,25 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
 .stage-canvas.is-under { opacity: 1; z-index: 1; transition: none; }
 .stage-canvas.is-front.unveil { animation: unveil 1.2s cubic-bezier(0.7, 0, 0.3, 1) backwards; transition: filter 0.9s var(--ease); }
 .zoomer.veiled .stage-canvas.is-front { filter: blur(6px) saturate(0.8) brightness(1.05); }
+/* Front <-> back, as a turn: the old side narrows toward the man's centre line and darkens a little (side-on,
+   away from the light), the new side opens out of it; they overlap for a moment so the figure never vanishes. */
+.stage-canvas.is-under.turn-out {
+  transform-origin: 50% 50%;
+  animation: turn-out 0.46s cubic-bezier(0.5, 0, 0.75, 0.35) forwards;
+}
+.stage-canvas.is-front.turn {
+  transform-origin: 50% 50%;
+  animation: turn-in 0.6s cubic-bezier(0.2, 0.65, 0.3, 1) 0.28s backwards;
+  transition: none;
+}
+@keyframes turn-out {
+  60% { opacity: 1; }
+  to { transform: scaleX(0.42); filter: brightness(0.8) contrast(1.04); opacity: 0; }
+}
+@keyframes turn-in {
+  from { transform: scaleX(0.42); filter: brightness(0.8) contrast(1.04); opacity: 0; }
+  40% { opacity: 1; }
+}
 @keyframes unveil { from { clip-path: inset(0 0 var(--c0) 0); } to { clip-path: inset(0 0 var(--c1) 0); } }
 .unveil-seam {
   position: absolute;

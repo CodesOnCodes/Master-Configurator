@@ -44,6 +44,25 @@ builds the images with AI.
   trousers floating apart, with a loupe, detail points and live cloth + lining choices. Same recolouring; there the mask's
   G channel is the inside lining (painted the way the tie is), and buttons are tonal, as on the model.
 
+## Views: Front / Back and Jacket on / off
+- Pictures in `src/assets/views/` (webp + mask + parts, 1024x1536, all lined up with the front jacket master), made by
+  `tools/process_views.py` from the owner's images (names in its SOURCES table; raw back masters are 832x1248, the
+  variants 1024x1535: the tool aligns by head-top to shoe, then a shift search on the shoes and head):
+  `back_jacket__<vent>`, `front_trousers__<fit>_<pleats>_<cuffs>`, `back_trousers__<fit>_<cuffs>_<backPockets>`
+  (keys are the option ids in `src/config.js`). Combinations the owner did not generate are joined by the tool:
+  pleats + cuffs (pleated top above the knee, cuffed legs below) and flap pockets + slim / cuffs (the flap
+  picture's seat laid on). `report.json` (alignment, belt rows, hem, vent slits), `fit.json` (head and hands
+  shift, for the other models). Masks as the jackets'; back jacket parts split at the hem; vent slits are left out
+  of the cloth so they stay dark. Silhouette: background within 8 of pure white (the jacket tool's looser rule let
+  white shirts leak into the background).
+- `src/views.js` picks the picture. With the jacket on and trousers other than regular / flat / plain hem, the
+  jacket picture's legs below the jacket come from the matching no-jacket picture (`loadDressed` in `recolor.js`:
+  below each column's lowest jacket pixel and the belt, outside 4 px of the jacket). The back of the jacket is the
+  same for every lapel, button and style; the jacket covers the back pockets.
+- The controls sit in the toolbar above the picture. The Trousers step takes the jacket off; choosing a vent turns
+  the model to the back, back pockets to the back with the jacket off, pleats to the front with the jacket off.
+  Back is disabled for the other models (no back layers yet).
+
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.
   style = single | double; buttons = 1,2,3 (single) / 4,6 (double); lapel = notch | peak; width = slim | standard | wide.
@@ -78,6 +97,7 @@ builds the images with AI.
   (`BASE_PRICE`, extras), `buildOrderSpec`.
 - `src/variants.js`: variant discovery and nearest-match.
 - `src/people.js`: the models (people) found in `src/assets/people/`, their layers and per-variant fit.
+- `src/views.js`: which picture the Front / Back and Jacket on / off view shows (see Views).
 - `src/components/Garment.jsx`: "The garment" view (ghost mannequin). Detail points are placed from each variant's own mask.
 - `src/components/Preview.jsx`: canvas, approximate badge, zoom (wheel, click, drag, pinch; framings in `VIEWS`, chosen per step by
   `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS`). `src/recolor.js`: recolouring. `src/swatch.js`: the cloth chips
@@ -98,14 +118,14 @@ Other models: switcher, tool and prompts done (see above). 5 models are in (`mod
 images); the chips are called "Model 1" to "Model 6" (confirmed by the owner; no names that refer to race). Known: the shirt
 collar's left half is see-through in some jacket pictures (it touches the white backdrop, so `process_model.py` took it
 for background); it shows with every model.
-Back view: the owner's masters exist (832x1248, same framing as the front): `model_back__master` (suit, no vent) and
-`model_back__no_jacket` (shirt, belt, jetted back pockets); also `model_front__no_jacket`. They line up with each other
-within 1-2 px at legs and shoes. Prompts for the 11 remaining back images: `docs/prompts/model_back_prompts.md`. The
-jacket covers the back pockets, so pockets, leg width and cuffs come from the no-jacket images, combined in code.
-Order options `vent` (none / centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trousers
-step) are in the order spec and summary, free (confirmed by the owner); not drawn until the back images exist.
+Front / Back and Jacket on / off views: done, from the owner's 14 images (`npm run views -- "<folder>"`, see the Views
+section). Still to make: the other models' backs (`model_back_people__model_b..f`, prompts in
+`docs/prompts/model_back_prompts.md`); until then Back is disabled for Models 2 to 6. Order options `vent` (none /
+centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trousers step) are free (confirmed by the
+owner). Known: the back pictures keep the faint dark-red tie hairline at the back of the collar (it does not take the
+tie colour).
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
-- trouser variants (slim, pleated, cuff), jacket pocket styles, on-model back view (vents, trouser back), waistcoat,
+- jacket pocket styles, waistcoat,
   inside/lining view (beyond the lining that shows at the front), shirt collars.
 - Later: order backend or admin sheet for the tailor, payments (Paystack/Flutterwave/Stripe), WhatsApp order option, hosting (Vercel),
   sizing guide, licence check on commercial use of AI-generated images.

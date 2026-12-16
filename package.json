@@ -11,7 +11,8 @@
     "images": "python3 -I tools/process_model.py",
     "ghost": "python3 -I tools/process_ghost.py",
     "parts": "python3 -I tools/split_parts.py",
-    "people": "python3 -I tools/process_people.py"
+    "people": "python3 -I tools/process_people.py",
+    "views": "python3 -I tools/process_views.py"
   },
   "dependencies": {
     "react": "^18.3.1",

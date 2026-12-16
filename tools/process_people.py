@@ -182,6 +182,12 @@ def main():
         # pictures' (it was resampled): clear it, the jacket picture keeps its own edge there
         near_suit = ndi.distance_transform_edt(~(fabric | master_cloth)) <= 4
         rgba[near_suit & (alpha < 250)] = 0
+        # the jacket's own outline (neutral grey, a few px past the cloth mask) is no part of the person: with the
+        # jacket off (the no-jacket pictures) it would show as dark specks by the collar and cuffs
+        r, g, b = [rgba[..., i].astype(np.float32) for i in range(3)]
+        mx, mn = np.maximum.reduce([r, g, b]), np.minimum.reduce([r, g, b])
+        grey = (mx - mn < 0.10 * np.maximum(mx, 1)) & (mx < 185)
+        rgba[(ndi.distance_transform_edt(~(fabric | master_cloth)) <= 6) & grey] = 0
         rgba[~inzone] = 0
         Image.fromarray(rgba.astype(np.uint8), "RGBA").save(OUT / f"{mid}.webp", quality=90, method=6)
         info["chip"] = chip_colour(a, fg & ~bad, bxs)

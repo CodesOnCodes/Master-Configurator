@@ -19,7 +19,7 @@
 import ghostLayout from './assets/ghost_report.json';
 
 // Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own).
-const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*'], { eager: true, query: '?url', import: 'default' });
+const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*', './assets/views/*.webp', './assets/views/*.png'], { eager: true, query: '?url', import: 'default' });
 const urlFor = (set, key, ext) => urls[`./assets/${set}/${key}.${ext}`];
 
 // --- tuning knobs ---------------------------------------------------------
@@ -90,31 +90,100 @@ function shadeMap(img, mask) {
   return shade;
 }
 
+/** True when `set/key` has a picture (for the views, which may not all exist). */
+export const hasPicture = (set, key) => Boolean(urlFor(set, key, 'webp'));
+
+function raw(set, key) {
+  return Promise.all([
+    loadImg(urlFor(set, key, 'webp')),
+    loadImg(urlFor(set, key, 'mask.png')),
+    urlFor(set, key, 'parts.png') ? loadImg(urlFor(set, key, 'parts.png')) : null,
+  ]).then(([a, b, c]) => {
+    const img = pixels(a);
+    const mask = pixels(b);
+    const w = img.width, h = img.height;
+    // trousers share per pixel, 0..255
+    const parts = new Uint8Array(w * h);
+    if (c) {
+      const d = pixels(c).data;
+      for (let p = 0; p < w * h; p++) parts[p] = d[p * 4];
+    } else if (set === 'ghost') {
+      const x0 = Math.round((ghostLayout.split * w) / ghostLayout.width);
+      for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
+    }
+    return { w, h, img, mask, parts };
+  });
+}
+const finish = ({ w, h, img, mask, parts }) => {
+  const shade = shadeMap(img, mask);
+  return { w, h, img, mask, shade, parts, soft: blur(shade, w, h, 16) };
+};
+
 /** Load a variant's picture and mask. In the 'ghost' set the mask's G channel is the lining, painted like the tie. */
 export function loadVariant(key, set = 'suits') {
   const id = `${set}/${key}`;
+  if (!cache.has(id)) cache.set(id, raw(set, key).then(finish));
+  return cache.get(id);
+}
+
+// max over a (2r+1) square, for a 0/1 map
+function grow(src, w, h, r) {
+  const a = new Uint8Array(w * h), b = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const o = y * w;
+    for (let x = 0; x < w; x++) {
+      if (!src[o + x]) continue;
+      for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) a[o + k] = 1;
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      if (!a[y * w + x]) continue;
+      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) b[k * w + x] = 1;
+    }
+  }
+  return b;
+}
+
+/**
+ * A jacket picture wearing other trousers: below the jacket, the legs come from a no-jacket picture of the same
+ * man in the same place (other fit, pleats or hem). The jacket, its soft edge (4 px) and everything above the belt
+ * stay the jacket picture's own; so do the hands, unless they touch the legs.
+ */
+export function loadDressed(base, legsKey, beltBottom) {
+  const id = `${base.set}/${base.key}+${legsKey}`;
   if (!cache.has(id)) {
     cache.set(
       id,
-      Promise.all([
-        loadImg(urlFor(set, key, 'webp')),
-        loadImg(urlFor(set, key, 'mask.png')),
-        urlFor(set, key, 'parts.png') ? loadImg(urlFor(set, key, 'parts.png')) : null,
-      ]).then(([a, b, c]) => {
-        const img = pixels(a);
-        const mask = pixels(b);
-        const shade = shadeMap(img, mask);
-        const w = img.width, h = img.height;
-        // trousers share per pixel, 0..255
-        const parts = new Uint8Array(w * h);
-        if (c) {
-          const d = pixels(c).data;
-          for (let p = 0; p < w * h; p++) parts[p] = d[p * 4];
-        } else if (set === 'ghost') {
-          const x0 = Math.round((ghostLayout.split * w) / ghostLayout.width);
-          for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
+      Promise.all([raw(base.set, base.key), raw('views', legsKey)]).then(([J, T]) => {
+        const { w, h } = J;
+        const n = w * h;
+        const jm = J.mask.data, tm = T.mask.data;
+        const jacket = new Uint8Array(n), legs = new Uint8Array(n);
+        for (let p = 0; p < n; p++) {
+          const cloth = jm[p * 4] > 127;
+          if (cloth && J.parts[p] < 128) jacket[p] = 1;
+          else if (cloth || tm[p * 4] > 127) legs[p] = 1;
         }
-        return { w, h, img, mask, shade, parts, soft: blur(shade, w, h, 16) };
+        // the jacket's lowest row in each column: the legs start below it
+        const lowest = new Int32Array(w).fill(-1);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (jacket[y * w + x]) lowest[x] = y;
+        const nearJacket = grow(jacket, w, h, 4);
+        const zone = grow(legs, w, h, 3);
+        const img = new ImageData(new Uint8ClampedArray(J.img.data), w, h);
+        const mask = new ImageData(new Uint8ClampedArray(jm), w, h);
+        const parts = J.parts.slice();
+        const io = img.data, mo = mask.data, ti = T.img.data;
+        for (let y = beltBottom + 1; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const p = y * w + x;
+            if (!zone[p] || nearJacket[p] || y <= lowest[x]) continue;
+            const i = p * 4;
+            for (let c = 0; c < 4; c++) { io[i + c] = ti[i + c]; mo[i + c] = tm[i + c]; }
+            parts[p] = 255;
+          }
+        }
+        return finish({ w, h, img, mask, parts });
       }),
     );
   }

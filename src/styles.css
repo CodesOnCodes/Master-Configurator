@@ -394,6 +394,42 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
   animation: hint 6s ease 0.6s both;
 }
 @keyframes hint { 0% { opacity: 0; } 10%, 82% { opacity: 1; } 100% { opacity: 0; } }
+/* Front / Back and Jacket on / off */
+.side-ctrl { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.side-ctrl + .zoom-ctrl { margin-left: 0; }
+.side-ctrl .seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(13, 12, 10, 0.72);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.8);
+}
+.side-ctrl button {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 11px;
+  background: transparent;
+  color: var(--gold-hi);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transition: background 0.3s, color 0.3s;
+}
+.side-ctrl .seg button.on { background: rgba(201, 169, 110, 0.22); color: #f3e7cf; }
+.side-ctrl button:disabled { opacity: 0.35; cursor: not-allowed; }
+.side-ctrl .jacket-toggle {
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  background: rgba(13, 12, 10, 0.72);
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.8);
+  color: #8d7b5c;
+  text-decoration: line-through;
+  text-decoration-color: rgba(201, 169, 110, 0.6);
+}
+.side-ctrl .jacket-toggle.on { color: var(--gold-hi); text-decoration: none; border-color: var(--gold-lo); }
+.side-ctrl button:hover:not(:disabled):not(.on) { background: rgba(201, 169, 110, 0.12); }
+
 /* Toolbar along the top of the frame: the controls never sit on the picture. */
 .stage-tools {
   position: relative;
@@ -1143,6 +1179,10 @@ summary:hover { color: var(--gold-hi); }
   .zoom-level { display: none; }
   .garment-open { padding: 6px 10px; font-size: 0; gap: 0; }
   .garment-open .spark { font-size: 13px; }
+  .side-ctrl { gap: 4px; }
+  .side-ctrl .seg { padding: 2px; }
+  .side-ctrl button { padding: 5px 7px; font-size: 8px; letter-spacing: 0.1em; }
+  .side-ctrl .jacket-toggle { padding: 6px 7px; }
   .garment { padding: 12px 10px 12px; gap: 10px; }
   .garment-close span:first-child { display: none; }
   .garment-close { padding: 4px; }

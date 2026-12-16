@@ -112,23 +112,25 @@ export const OPTIONS = {
   },
   tie: { label: 'Tie', type: 'color', default: 'red', preview: true, values: TIES },
   lining: { label: 'Lining', type: 'color', default: 'black', preview: true, values: LININGS },
-  // Back-view options. Free (confirmed by the owner); not drawn until the back-view images exist.
+  // Back-view options. Free (confirmed by the owner); drawn in the Back view (src/views.js).
   vent: {
     label: 'Vents',
     type: 'choice',
+    preview: true,
     default: 'side',
     values: [v('none', 'No vent'), v('centre', 'Centre vent'), v('side', 'Side vents')],
   },
 
-  fit: { label: 'Trouser fit', type: 'choice', default: 'regular', values: [v('slim', 'Slim'), v('regular', 'Regular')] },
-  pleats: { label: 'Pleats', type: 'choice', default: 'none', values: [v('none', 'Flat front'), v('single', 'Single pleat')] },
+  fit: { label: 'Trouser fit', type: 'choice', default: 'regular', preview: true, values: [v('slim', 'Slim'), v('regular', 'Regular')] },
+  pleats: { label: 'Pleats', type: 'choice', default: 'none', preview: true, values: [v('none', 'Flat front'), v('single', 'Single pleat')] },
   backPockets: {
     label: 'Back pockets',
     type: 'choice',
+    preview: true,
     default: 'jetted',
     values: [v('jetted', 'Jetted'), v('flap', 'Flap')],
   },
-  cuffs: { label: 'Hems', type: 'choice', default: 'no', values: [v('no', 'Plain hem'), v('yes', 'Cuffed')] },
+  cuffs: { label: 'Hems', type: 'choice', default: 'no', preview: true, values: [v('no', 'Plain hem'), v('yes', 'Cuffed')] },
   vest: {
     label: 'Waistcoat',
     type: 'choice',
@@ -154,9 +156,9 @@ export const OPTIONS = {
 
 export const STEPS = [
   { id: 'fabric', label: 'Fabric', options: ['fabric'], note: 'The trousers can be cut from a different cloth in the Trousers step.' },
-  { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'lapel', 'lapelWidth', 'lining', 'vent'], note: 'Vents are at the back of the jacket: saved with the order, not drawn in the preview yet.' },
+  { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'lapel', 'lapelWidth', 'lining', 'vent'], note: 'Vents are at the back of the jacket: choosing one turns the model round (Front / Back above the picture).' },
   { id: 'styling', label: 'Tie', options: ['tie'] },
-  { id: 'trousers', label: 'Trousers', options: ['trouserFabric', 'fit', 'pleats', 'backPockets', 'cuffs', 'vest'], note: `A second cloth adds a ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, and the dearer cloth's surcharge applies (demo prices). Fit, pleats, back pockets and hems are saved with the order but not drawn in the preview yet.` },
+  { id: 'trousers', label: 'Trousers', options: ['trouserFabric', 'fit', 'pleats', 'backPockets', 'cuffs', 'vest'], note: `A second cloth adds a ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, and the dearer cloth's surcharge applies (demo prices). The model shows the trousers with the jacket off; the Jacket and Back buttons above the picture show them under the jacket and from behind. The waistcoat is not drawn yet.` },
   { id: 'size', label: 'Size', options: ['jacketSize', 'jacketLength', 'waist', 'trouserLength'] },
   { id: 'review', label: 'Review', options: [] },
 ];

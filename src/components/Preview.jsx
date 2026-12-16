@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { findValue, trouserCloth, twoCloths } from '../config.js';
-import { paint, loadVariant } from '../recolor.js';
+import { paint } from '../recolor.js';
+import { HAS_BACK, HAS_NO_JACKET, pictureFor } from '../views.js';
 import { resolveVariant } from '../variants.js';
 import { PEOPLE, loadPerson, fitFor } from '../people.js';
 
@@ -61,21 +62,53 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
   const [under, setUnder] = useState(null); // old picture kept visible while the new one is unveiled over it
   const [mode, setMode] = useState('fade');
   const [tailoring, setTailoring] = useState(true);
+  // Front or back, jacket on or off. Some choices turn the model to show what they change (see below).
+  const [side, setSide] = useState('front');
+  const [jacket, setJacket] = useState(true);
+  const backOk = HAS_BACK && person === 'original'; // the other models have no back pictures yet
+  const shownSide = backOk ? side : 'front';
   const { variant, exact } = resolveVariant(config);
+  const pic = pictureFor(config, variant.key, shownSide, jacket || !HAS_NO_JACKET);
   const fabric = findValue('fabric', config.fabric);
   const tie = findValue('tie', config.tie);
   const trousers = trouserCloth(config);
   const cloth = twoCloths(config) ? `${fabric.label} jacket, ${trousers.label} trousers` : fabric.label;
 
-  const caption = [
-    findValue('style', config.style)?.label,
-    findValue('buttons', config.buttons)?.label,
-    `${findValue('lapel', config.lapel)?.label} lapel, ${findValue('lapelWidth', config.lapelWidth)?.label.toLowerCase()}`,
+  const label = (k) => findValue(k, config[k])?.label ?? '';
+  const jacketCaption = [
+    label('style'),
+    label('buttons'),
+    `${label('lapel')} lapel, ${label('lapelWidth').toLowerCase()}`,
   ].join(' · ');
+  const jacketOn = jacket || !HAS_NO_JACKET;
+  const caption = !jacketOn
+    ? [`${label('fit')} trousers`, label('pleats').toLowerCase(), label('cuffs').toLowerCase(), shownSide === 'back' ? `${label('backPockets').toLowerCase()} back pockets` : null]
+        .filter(Boolean)
+        .join(' · ')
+    : shownSide === 'back'
+      ? `Back · ${label('vent').toLowerCase()}`
+      : jacketCaption;
+
+  // Each step frames its part of the suit: the trousers step takes the jacket off.
+  useEffect(() => {
+    setJacket(focus !== 'trousers');
+  }, [focus]);
+  // A choice that only shows from behind, or without the jacket, turns the model to show it.
+  const prevConfig = useRef(config);
+  useEffect(() => {
+    const was = prevConfig.current;
+    prevConfig.current = config;
+    if (was === config) return;
+    if (config.vent !== was.vent) { setSide('back'); setJacket(true); }
+    else if (config.backPockets !== was.backPockets) { setSide('back'); setJacket(false); }
+    else if (config.pleats !== was.pleats) { setSide('front'); setJacket(false); }
+    else if (config.fit !== was.fit || config.cuffs !== was.cuffs) setJacket(false);
+  }, [config]);
 
   useEffect(() => {
     let alive = true;
-    const jacketChanged = painted.current && prevKey.current !== variant.key;
+    // the tailoring moment is for a new jacket seen from the front
+    const jacketChanged = painted.current && prevKey.current !== variant.key && shownSide === 'front' && jacketOn;
     prevKey.current = variant.key;
     if (jacketChanged && !tailorRef.current && !reducedMotion()) {
       tailorRef.current = true;
@@ -84,13 +117,13 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     }
     const unveil = tailorRef.current && painted.current;
     const wait = unveil ? Math.max(0, TAILOR_MS - (performance.now() - tailorStart.current)) : 0;
-    Promise.all([loadVariant(variant.key), loadPerson(person), sleep(wait)]).then(([data, who]) => {
+    Promise.all([pic.load(), loadPerson(person), sleep(wait)]).then(([data, who]) => {
       if (!alive) return;
       const prev = frontRef.current;
       const next = painted.current ? 1 - prev : prev;
       const el = canvases[next].current;
       if (!el) return;
-      paint(el, data, fabric, tie, trousers, who, who && fitFor(variant.key));
+      paint(el, data, fabric, tie, trousers, who, who && fitFor(pic.fitKey));
       painted.current = true;
       frontRef.current = next;
       tailorRef.current = false;
@@ -105,7 +138,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     return () => {
       alive = false;
     };
-  }, [variant.key, fabric, trousers, tie, person]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pic.key, fabric, trousers, tie, person]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -------------------------------------------------------------- zoom state */
   const viewport = useRef(null);
@@ -233,9 +266,42 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
             The garment
           </button>
         )}
-        {!hinted && !tailoring && (
+        {/* (no room for the hint once the Front / Back controls share the toolbar; the zoom buttons stay) */}
+        {!hinted && !tailoring && !(HAS_BACK || HAS_NO_JACKET) && (
           <div className="zoom-hint" aria-hidden="true">
             Scroll or click to zoom
+          </div>
+        )}
+        {(HAS_BACK || HAS_NO_JACKET) && (
+          <div className="side-ctrl" role="group" aria-label="Turn the model" onPointerDown={(e) => e.stopPropagation()}>
+            {HAS_BACK && (
+              <span className="seg">
+                {['front', 'back'].map((sd) => (
+                  <button
+                    key={sd}
+                    type="button"
+                    aria-pressed={shownSide === sd}
+                    className={shownSide === sd ? 'on' : ''}
+                    disabled={sd === 'back' && !backOk}
+                    title={sd === 'back' && !backOk ? 'The back view shows Model 1 only, for now' : undefined}
+                    onClick={() => setSide(sd)}
+                  >
+                    {sd === 'front' ? 'Front' : 'Back'}
+                  </button>
+                ))}
+              </span>
+            )}
+            {HAS_NO_JACKET && (
+              <button
+                type="button"
+                className={`jacket-toggle ${jacketOn ? 'on' : ''}`}
+                aria-pressed={jacketOn}
+                title={jacketOn ? 'Take the jacket off' : 'Put the jacket on'}
+                onClick={() => setJacket(!jacketOn)}
+              >
+                Jacket
+              </button>
+            )}
           </div>
         )}
         <div className="zoom-ctrl" onPointerDown={(e) => e.stopPropagation()}>
@@ -284,14 +350,14 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
           <div className={`tailor ${tailoring === 'out' ? 'out' : 'stage-loading'}`} role="status">
             <Emblem />
             <p className="tailor-title">{painted.current ? 'Tailoring your jacket' : 'Preparing the fitting room'}</p>
-            <p className="tailor-sub">{caption}</p>
+            <p className="tailor-sub">{jacketCaption}</p>
             <span className="tailor-stitch" aria-hidden="true">
               <span />
             </span>
           </div>
         )}
 
-        {!exact && <div className="badge">Preview approximate for this combination</div>}
+        {!exact && shownSide === 'front' && jacketOn && <div className="badge">Preview approximate for this combination</div>}
       </div>
 
       <div className="stage-caption">

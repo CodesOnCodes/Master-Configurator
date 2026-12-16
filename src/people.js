@@ -2,6 +2,7 @@
 // other model is a head-and-hands layer made by tools/process_people.py from one AI image, drawn over whichever
 // jacket is chosen (under its cloth, so collar and sleeves stay in front). See docs/prompts/model_people_prompts.md.
 import { PEOPLE_LABELS } from './config.js';
+import { viewFit } from './views.js';
 
 const layerUrls = import.meta.glob('./assets/people/*.webp', { eager: true, query: '?url', import: 'default' });
 const zoneUrls = import.meta.glob('./assets/people/zone.png', { eager: true, query: '?url', import: 'default' });
@@ -81,4 +82,4 @@ export function loadPerson(id) {
 }
 
 /** How far this jacket's head and hands sit from the master's: [[dx, dy] x 3], in REGIONS order. */
-export const fitFor = (variantKey) => REGIONS.map((r) => fit[variantKey]?.[r] ?? [0, 0]);
+export const fitFor = (variantKey) => REGIONS.map((r) => (fit[variantKey] ?? viewFit(variantKey))?.[r] ?? [0, 0]);

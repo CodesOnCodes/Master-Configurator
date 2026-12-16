@@ -83,12 +83,26 @@ builds the images with AI.
   height, grown from the bright shirt into its shading; pieces with little bright shirt (buckle) are dropped,
   and pieces nearly all pure white below the collar are backdrop. Small cuff pieces (48-56% of the height) count
   if they are light and run along the sleeve. Painted as colour x the shirt's own shading (linear light); pixels
-  the other model's layer drew are skipped. The garment view has no shirt.
+  the other model's layer drew are skipped, except its own light shirt next to this one (a cuff sliver). Also
+  shirt: the shirt's drawn seams inside it, the grey hem fringe touching a thin cuff, its neutral edge pixels in
+  full, the share of a tie-edge pixel the tie leaves. Not shirt: a thin light line along the jacket's outline
+  (it crept over the shoulders). Where another model's wrist is narrower than Model 1's under a cuff, the cuff
+  runs on (light grey, then coloured) instead of a hole. The garment view has no shirt.
+- Ties (`TIES`, 16 muted silks, free) are all painted, the default `red` (Claret) too: matte woven silk
+  (`tieColor`: TIE_SHEEN, TIE_GRAIN, a fine twill), not the photo's satin. The garment view's lining is flat.
+- `outlineToCloth` (on-model and view pictures, not the garment view; fixes the masks in the browser, the files
+  are unchanged): the grey outline pixels the cloth mask leaves (between cloth and backdrop, above the shoes),
+  the lapels' grey edge line beside the shirt, the dark shadow between a hand and the jacket and pinholes inside
+  the cloth become cloth; the tie's red fringe (within 5 px) is split into its tie share and a neutral rest
+  (the shirt colour), so a navy or black tie has no red or pink rim.
+- Colour chips (`.dot` in `styles.css`) are flat cloth swatches with a faint weave, no gloss.
 - `closeSeeThrough` (jacket pictures only): the collar's left half and the left cuff that `process_model.py`
   made see-through are made opaque again and filled from the shirt around them (the browser keeps no colour
-  under a transparent pixel).
+  under a transparent pixel). Each see-through piece is flooded whole (a piece cut short left backdrop specks
+  painted grey) and slivers under 3 px wide along the outline are left alone.
 - `backdropToShadow` (on-model pictures): the opaque floor under the shoes and the white seen between arm and
   body / hand and leg become see-through, keeping only their shadow; the shoes (leather and its shine) stay.
+  Gap pieces stay below 25% of the height and never touch the tie (it took half a white shirt for backdrop).
 
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.
@@ -153,7 +167,7 @@ owner sets prices in `LININGS` in `src/config.js`; the lining is in the order sp
 Trousers in their own cloth (both views, order spec, summary). DEMO PRICING, not confirmed by the owner: the dearer of the
 two cloths' surcharges plus `SPLIT_CLOTH_FEE` ($20) in `src/config.js`.
 Known issues: the five `peak_slim` images look too like `notch_slim` (redo with a firmer prompt); faint leftover notch mark on some
-peak lapels; thin pink specks at the tie edge when the tie is white/black.
+peak lapels; the sleeve tips of some double-breasted jackets are jagged in the pictures themselves.
 Other models: switcher, tool and prompts done (see above). 5 models are in (`model_b` to `model_f`, from the owner's
 images); the chips are called "Model 1" to "Model 6" (confirmed by the owner; no names that refer to race). The shirt
 collar's left half, see-through in some jacket pictures, is repaired in the browser (`closeSeeThrough`).

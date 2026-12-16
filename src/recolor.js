@@ -119,6 +119,22 @@ function closeSeeThrough(img) {
   for (let y = ny0; y < ny1; y++) runs(nx0, nx1, Math.round(w * 0.1), (x) => y * w + x);
   const cy0 = Math.round(h * 0.47), cy1 = Math.round(h * 0.58);
   for (let x = 0; x < w; x++) runs(cy0, cy1, 40, (y) => y * w + x);
+  // (thin slivers, a pixel or two wide, along the jacket's outline are backdrop, not shirt)
+  const lab = new Uint8Array(w * h);
+  for (let p0 = 0; p0 < w * h; p0++) {
+    if (!restored[p0] || lab[p0]) continue;
+    const piece = [p0], stack = [p0];
+    let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    lab[p0] = 1;
+    while (stack.length) {
+      const p = stack.pop(), px = p % w, py = (p / w) | 0;
+      if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+      for (const q of [p - w, p + w, px > 0 ? p - 1 : -1, px < w - 1 ? p + 1 : -1]) {
+        if (q >= 0 && q < w * h && restored[q] && !lab[q]) { lab[q] = 1; piece.push(q); stack.push(q); }
+      }
+    }
+    if (x1 - x0 < 3 || y1 - y0 < 3) for (const p of piece) restored[p] = 0;
+  }
   // small see-through specks left inside, within the boxes
   const boxes = [[nx0, ny0, nx1, ny1], [0, cy0, w, cy1]];
   const seen = new Uint8Array(w * h);
@@ -127,18 +143,20 @@ function closeSeeThrough(img) {
       for (let x = x0; x < x1; x++) {
         const p0 = y * w + x;
         if (seen[p0] || restored[p0] || opaque(p0)) continue;
+        // (each see-through piece is flooded whole: a piece cut short would leave the rest of the backdrop
+        // looking like closed specks to the next flood)
         const piece = [p0], stack = [p0];
         let open = false;
         seen[p0] = 1;
-        while (stack.length && !open && piece.length < 80) {
+        while (stack.length) {
           const p = stack.pop();
           const px = p % w, py = (p / w) | 0;
-          if (px <= x0 || px >= x1 - 1 || py <= y0 || py >= y1 - 1) { open = true; break; }
+          if (px <= x0 || px >= x1 - 1 || py <= y0 || py >= y1 - 1) { open = true; continue; }
           for (const q of [p - w, p + w, p - 1, p + 1]) {
             if (!seen[q] && !restored[q] && !opaque(q)) { seen[q] = 1; piece.push(q); stack.push(q); }
           }
         }
-        if (!open && !stack.length && piece.length < 80) for (const p of piece) restored[p] = 1;
+        if (!open && piece.length < 80) for (const p of piece) restored[p] = 1;
       }
     }
   }
@@ -213,21 +231,25 @@ function backdropToShadow(img, mask) {
   for (let p = y0 * w; p < n; p++) if (!shoe[p] && neutralLight(p)) toShadow(p);
   // the backdrop between arm and body, hand and leg: pieces of light neutral that are nearly all pure white
   // (the shirt never is), below the collar
+  // (the pieces stay below 25% of the height; one that touches the tie is shirt, beside the tie)
   const lab = new Uint8Array(n);
-  for (let p = Math.round(h * 0.25) * w; p < y0 * w; p++) {
+  const g0 = Math.round(h * 0.25) * w;
+  for (let p = g0; p < y0 * w; p++) {
     if (lab[p] || !neutralLight(p)) continue;
     const piece = [p];
-    let pure = 0;
+    let pure = 0, byTie = false;
     lab[p] = 1;
     stack.push(p);
     while (stack.length) {
       const q0 = stack.pop(), x = q0 % w;
       if (Math.min(d[q0 * 4], d[q0 * 4 + 1], d[q0 * 4 + 2]) >= 247) pure++;
       for (const q of [q0 - w, q0 + w, x > 0 ? q0 - 1 : -1, x < w - 1 ? q0 + 1 : -1]) {
-        if (q >= 0 && q < y0 * w && !lab[q] && neutralLight(q)) { lab[q] = 1; piece.push(q); stack.push(q); }
+        if (q < g0 || q >= y0 * w) continue;
+        if (m[q * 4 + 1] > 100) byTie = true;
+        if (!lab[q] && neutralLight(q)) { lab[q] = 1; piece.push(q); stack.push(q); }
       }
     }
-    if (piece.length >= 15 && pure >= 0.45 * piece.length) for (const q of piece) toShadow(q);
+    if (!byTie && piece.length >= 15 && pure >= 0.45 * piece.length) for (const q of piece) toShadow(q);
   }
 }
 
@@ -251,12 +273,94 @@ function raw(set, key) {
       const x0 = Math.round((ghostLayout.split * w) / ghostLayout.width);
       for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
     }
-    return { w, h, img, mask, parts, restored };
+    if (set !== 'ghost') outlineToCloth(img, mask, parts);
+    return { w, h, img, mask, parts, restored, set };
   });
 }
-const finish = ({ w, h, img, mask, parts, restored }) => {
+
+/**
+ * The cloth masks stop a pixel or three inside the jacket's and trousers' outline, which kept the photo's grey:
+ * on a dark cloth it showed as a light grey rim (stepped at the shoulders). Those outline pixels (grey, between
+ * the cloth and the backdrop, above the shoes) are added to the mask as cloth's edge (R, and B: never lighter
+ * than EDGE_SHADE), taking the jacket / trousers share of the cloth beside them.
+ */
+function outlineToCloth(img, mask, parts) {
+  const { width: w, height: h, data: d } = img;
+  const m = mask.data, n = w * h;
+  const bg = new Uint8Array(n), cloth = new Uint8Array(n);
+  for (let p = 0; p < n; p++) {
+    if (d[p * 4 + 3] < 128) bg[p] = 1;
+    if (m[p * 4] > 127) cloth[p] = 1;
+  }
+  const nearBg = grow(bg, w, h, 2), nearCloth = grow(cloth, w, h, 3);
+  const light = countNear(lightMap(d, m, n), w, h, 3);
+  const y1 = Math.round(h * 0.86); // the shoes below: their grey leather is no cloth
+  const add = [];
+  const nearCloth2 = grow(cloth, w, h, 2);
+  const h0 = Math.round(h * 0.45), h1 = Math.round(h * 0.62); // the hands' band
+  const s0 = Math.round(h * SHIRT_TOP), s1 = Math.round(h * 0.4); // the shirt's front, between the lapels
+  const nearCloth1 = grow(cloth, w, h, 1);
+  for (let p = 0; p < y1 * w; p++) {
+    const i = p * 4;
+    if (!nearCloth[p] || m[i] > 127 || m[i + 1] > 0 || d[i + 3] === 0) continue;
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    const x = p % w, y = (p / w) | 0;
+    if (nearBg[p]) {
+      if (mx < 40 || mx - mn > 0.12 * mx + 4) continue; // skin, hair's colour
+      // light: a speck or thin line of it is the outline's sheen; a solid patch is shirt (a cuff, the collar)
+      if (mx >= 170 && light(x, y) > 16) continue;
+    } else if (y >= h0 && y < h1 && nearCloth2[p] && mx < 75 && mx - mn <= 0.3 * mx + 4) {
+      // the deep shadow between a hand and the jacket (warmed a little by the skin) is the jacket's
+    } else if (y >= s0 && y < s1 && nearCloth1[p] && mx >= 30 && mx < 175 && mx - mn <= 0.1 * mx + 4) {
+      // the lapels' and the collar's grey edge line, between the cloth and the shirt
+    } else continue;
+    // the cloth pixel nearest to it gives its jacket / trousers share
+    let src = -1;
+    for (let r = 1; r <= 3 && src < 0; r++) {
+      for (let dy = -r; dy <= r && src < 0; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          if (cloth[yy * w + xx]) { src = yy * w + xx; break; }
+        }
+      }
+    }
+    if (src >= 0) add.push(p, src);
+  }
+  for (let k = 0; k < add.length; k += 2) {
+    const p = add[k], i = p * 4;
+    m[i] = 255;
+    m[i + 2] = 255;
+    parts[p] = parts[add[k + 1]];
+  }
+  // the tie's soft red fringe, just outside the tie mask: it is the tie's (a navy or black tie had a red rim)
+  const tie = new Uint8Array(n);
+  for (let p = 0; p < n; p++) if (m[p * 4 + 1] > 127) tie[p] = 1;
+  const nearTie = grow(tie, w, h, 5);
+  // (a fringe pixel is part tie red, part shirt: its share of red, a, goes to the tie, and the rest is made the
+  // shirt's neutral, which the shirt colour then takes)
+  for (let p = 0; p < n; p++) {
+    const i = p * 4;
+    if (!nearTie[p] || m[i + 1] > 127 || m[i] > 127 || d[i + 3] < 100) continue;
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    if (r < 40 || r - g < 10 || r < b) continue;
+    const a = Math.min(1, (r - g) / 140);
+    if (a > 0.7) { m[i + 1] = 255 - m[i]; m[i + 2] = 255; continue; }
+    m[i + 1] = Math.min(255 - m[i], Math.round(a * 255));
+    const v = Math.min(255, Math.round(Math.max(g, b) / (1 - 0.85 * a)));
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  // specks and pinholes the cloth mask left inside the cloth (mostly cloth all round) are cloth
+  const clothAround = countNear(cloth, w, h, 2);
+  for (let p = 0; p < n; p++) {
+    const i = p * 4;
+    if (m[i] > 127 || m[i + 1] > 0 || d[i + 3] < 128) continue;
+    if (clothAround(p % w, (p / w) | 0) >= 17) { m[i] = 255; parts[p] = parts[p - 1] || parts[p + 1] || parts[p - w]; }
+  }
+}
+const finish = ({ w, h, img, mask, parts, restored, set }) => {
   const shade = shadeMap(img, mask);
-  return { w, h, img, mask, shade, parts, restored, soft: blur(shade, w, h, 16) };
+  return { w, h, img, mask, shade, parts, restored, set, soft: blur(shade, w, h, 16) };
 };
 
 /** Load a variant's picture and mask. In the 'ghost' set the mask's G channel is the lining, painted like the tie. */
@@ -264,6 +368,33 @@ export function loadVariant(key, set = 'suits') {
   const id = `${set}/${key}`;
   if (!cache.has(id)) cache.set(id, raw(set, key).then(finish));
   return cache.get(id);
+}
+
+// how many of the (2r+1) square's pixels are set, per pixel, for a 0/1 map (summed-area table)
+function countNear(src, w, h, r) {
+  const S = new Int32Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    for (let x = 0; x < w; x++) {
+      row += src[y * w + x];
+      S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + row;
+    }
+  }
+  return (x, y) => {
+    const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(w, x + r + 1), y1 = Math.min(h, y + r + 1);
+    return S[y1 * (w + 1) + x1] - S[y0 * (w + 1) + x1] - S[y1 * (w + 1) + x0] + S[y0 * (w + 1) + x0];
+  };
+}
+
+// a light neutral opaque pixel that is not cloth or tie (shirt, or the photo's light outline)
+function lightMap(d, m, n) {
+  const L = new Uint8Array(n);
+  for (let p = 0, i = 0; p < n; p++, i += 4) {
+    if (d[i + 3] < 200 || m[i] > 127 || m[i + 1] > 100) continue;
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    if (mx >= 170 && mx - mn <= 0.1 * mx + 4) L[p] = 1;
+  }
+  return L;
 }
 
 // max over a (2r+1) square, for a 0/1 map
@@ -323,7 +454,7 @@ export function loadDressed(base, legsKey, beltBottom) {
             parts[p] = 255;
           }
         }
-        return finish({ w, h, img, mask, parts, restored: J.restored });
+        return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set });
       }),
     );
   }
@@ -345,11 +476,22 @@ function shirtMap(data) {
   const { w, h, img, mask, restored } = data;
   const d = img.data, m = mask.data, n = w * h;
   const y0 = Math.round(h * SHIRT_TOP), y1 = Math.round(h * SHIRT_BOTTOM);
+  // the jacket's outline (its light grey edge, between the cloth and the backdrop) is no shirt: the shirt
+  // colour would creep along it from the collar over the shoulders (a thin line of light there; a cuff or the
+  // collar is a solid patch)
+  const bg = new Uint8Array(n), cl = new Uint8Array(n);
+  for (let p = 0; p < n; p++) {
+    if (d[p * 4 + 3] < 128) bg[p] = 1;
+    if (m[p * 4] > 100) cl[p] = 1;
+  }
+  const nearBg = grow(bg, w, h, 3), nearCloth = grow(cl, w, h, 3);
+  const light = countNear(lightMap(d, m, n), w, h, 3);
   const ok = new Uint8Array(n); // 1 = could be shirt, 2 = bright shirt
   for (let y = y0; y < y1; y++) {
     for (let x = 0; x < w; x++) {
       const p = y * w + x, i = p * 4;
-      if (d[i + 3] < 200 || m[i] > 100 || m[i + 1] > 100) continue;
+      if (d[i + 3] < 200 || m[i] > 100 || m[i + 1] > 200) continue;
+      if (nearBg[p] && nearCloth[p] && light(x, y) <= 16) continue;
       const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
       if (mx < 95 || mx - mn > 0.1 * mx + 4) continue;
       ok[p] = mx >= 170 ? 2 : 1;
@@ -388,28 +530,61 @@ function shirtMap(data) {
     // (no backdrop shows through as high as the collar, which can be lit pure white)
     if (enough && (pure < 0.45 * piece.length || cy < 0.25)) for (const p of piece) keep[p] = 1;
   }
+  // (the shirt's own drawn seams and deep creases, darker than shirt shading, lying inside the shirt)
+  {
+    const around = countNear(keep, w, h, 2);
+    const add = [];
+    for (let p = y0 * w; p < y1 * w; p++) {
+      const i = p * 4;
+      if (keep[p] || d[i + 3] < 200 || m[i] > 100 || m[i + 1] > 100) continue;
+      const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+      if (mx >= 40 && mx - mn <= 0.12 * mx + 6 && around(p % w, (p / w) | 0) >= 13) add.push(p);
+    }
+    for (const p of add) keep[p] = 1;
+  }
+  // (a cuff under the sleeve is only a few pixels tall: the grey of the sleeve's hem fringe and the cuff's own
+  // shadow touching it are taken in, or the cuff shows speckled)
+  {
+    const near = grow(keep, w, h, 2);
+    const c0 = Math.round(h * CUFF_TOP), c1 = Math.round(h * CUFF_BOTTOM);
+    for (let p = c0 * w; p < c1 * w; p++) {
+      const i = p * 4;
+      if (keep[p] || !near[p] || d[i + 3] < 200 || m[i] > 127 || m[i + 1] > 100) continue;
+      const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+      if (mx >= 70 && mx - mn <= 0.12 * mx + 6) keep[p] = 1;
+    }
+  }
   // the shirt's white: a bright share of its pixels (so the shirt colour shows as chosen, folds darker)
   const lums = [];
   for (let p = 0; p < n; p += 3) if (keep[p]) lums.push(0.2126 * TO_LIN[d[p * 4]] + 0.7152 * TO_LIN[d[p * 4 + 1]] + 0.0722 * TO_LIN[d[p * 4 + 2]]);
   lums.sort((a, b) => a - b);
   const white = lums.length ? lums[Math.floor(lums.length * 0.85)] : 1;
   const w8 = new Uint8Array(n), lum = new Float32Array(n);
+  const keep2 = grow(keep, w, h, 2);
   for (let p = 0; p < n; p++) {
     let k = keep[p] ? 255 : 0;
-    if (!k) {
+    if (!k && keep2[p]) {
       // half weight on the pixel just outside (the shirt's soft outline), if it is not cloth, tie or backdrop
       const i = p * 4;
-      if (d[i + 3] < 200 || m[i] > 100 || m[i + 1] > 100) continue;
+      if (d[i + 3] < 200 || m[i] > 100) continue;
       const x = p % w;
-      if ((p >= w && keep[p - w]) || (p + w < n && keep[p + w]) || (x > 0 && keep[p - 1]) || (x < w - 1 && keep[p + 1])) k = 110;
+      // (on the tie's soft edge the shirt takes all of the share the tie leaves, two pixels out; a neutral
+      // edge pixel, the shirt's own shading, is all shirt; anything else, skin, gets half)
+      const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+      const touching = (p >= w && keep[p - w]) || (p + w < n && keep[p + w]) || (x > 0 && keep[p - 1]) || (x < w - 1 && keep[p + 1]);
+      if (m[i + 1] > 0) k = 255;
+      else if (touching) k = mx >= 95 && mx - mn <= 0.12 * mx + 6 ? 255 : 110;
       else continue;
-    }
+    } else if (!k) continue;
     const i = p * 4;
     w8[p] = k;
     const l = 0.2126 * TO_LIN[d[i]] + 0.7152 * TO_LIN[d[i + 1]] + 0.0722 * TO_LIN[d[i + 2]];
     lum[p] = Math.min(1.06, l / white);
   }
-  data.shirtMap = { w8, lum };
+  // (another model's layer may draw a sliver of its own shirt, a cuff, beside this one: it takes the colour too)
+  const has = new Uint8Array(n);
+  for (let p = 0; p < n; p++) if (w8[p]) has[p] = 1;
+  data.shirtMap = { w8, lum, white, near: grow(has, w, h, 4) };
   return data.shirtMap;
 }
 
@@ -582,6 +757,26 @@ function lightUp(col, s) {
 }
 
 /**
+ * A tie as woven silk, not satin: the photo's highlights much softened (TIE_SHEEN), its folds a little gentler,
+ * and a fine diagonal twill and grain in the silk, so a plain colour reads as a matte woven tie. sRGB into `out`.
+ */
+const TIE_SHEEN = 0.45; // share of the (already softened) highlight a tie keeps
+const TIE_GRAIN = 0.07; // the silk's weave, as a fraction of its brightness
+const TIE = [0, 0, 0];
+function tieColor(tl, s, p, silk, out) {
+  if (!silk) { for (let c = 0; c < 3; c++) out[c] = toSrgb(tl[c] * s); return; }
+  let t = s > 1 ? 1 + (s - 1) * TIE_SHEEN : Math.pow(s, 0.9);
+  const w = TIE_W, x = p % w, y = (p / w) | 0;
+  const ni = (y & (N - 1)) * N + (x & (N - 1));
+  t *= 1 + TIE_GRAIN * (0.6 * FINE[ni] + 0.8 * (line(x + y, 3, 1.1, 0.6) - 0.45));
+  const lum = 0.2126 * tl[0] + 0.7152 * tl[1] + 0.0722 * tl[2];
+  // silk's highlight stays coloured, but the brightest folds pale a little toward its own light
+  const pale = t > 1.05 ? Math.min(0.25, (t - 1.05) * 0.8) : 0;
+  for (let c = 0; c < 3; c++) out[c] = toSrgb((tl[c] + (lum - tl[c]) * pale) * t);
+}
+let TIE_W = 1024;
+
+/**
  * Paint `fabric` on the cloth and `tie` on the mask's G channel (the lining in the garment view).
  * `trousers` (optional) is the trousers' own cloth; without it they match the jacket.
  * A fabric with `color: null` leaves the photo's own grey.
@@ -592,6 +787,7 @@ function lightUp(col, s) {
  */
 export function paint(canvas, data, fabric, tie, trousers = fabric, person = null, fit = null, shirt = null) {
   const { w, h, img, mask, shade, soft, parts } = data;
+  TIE_W = w;
   canvas.width = w;
   canvas.height = h;
   const out = new ImageData(new Uint8ClampedArray(img.data), w, h);
@@ -601,6 +797,7 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
   const touched = sh && person ? new Uint8Array(w * h) : null; // pixels the other model's layer has drawn
   if (person) {
     const { idx, reg, wgt, px } = person;
+    const cuff0 = Math.round(h * CUFF_TOP), cuff1 = Math.round(h * CUFF_BOTTOM);
     for (let k = 0; k < idx.length; k++) {
       const p = idx[k];
       const f = fit[reg[k]];
@@ -637,6 +834,21 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
       const newPerson = px[j + 3] >= 128 && (lx < 70 || lx - ln >= 0.12 * lx);
       if (!oldPerson && !newPerson) continue;
       const z = wgt[k];
+      if (px[j + 3] < 128 && y >= cuff0 && y < cuff1) {
+        // under a cuff, where this picture's wrist is wider than the layer's: the cuff runs on (a light grey,
+        // given the shirt's colour below) rather than a hole through the man
+        let near = false;
+        for (let r = 1; r <= 4 && !near; r++) {
+          const up = y >= r ? i - r * w * 4 : i, lf = x >= r ? i - r * 4 : i, rt = x + r < w ? i + r * 4 : i;
+          near = m[up] > 127 || m[lf] > 127 || m[rt] > 127;
+        }
+        if (near) {
+          for (let c = 0; c < 3; c++) o[i + c] += (205 - o[i + c]) * z;
+          o[i + 3] += (255 - o[i + 3]) * z;
+          if (touched && z > 0) touched[y * w + x] = 1;
+          continue;
+        }
+      }
       for (let c = 0; c < 4; c++) o[i + c] += (px[j + c] - o[i + c]) * z;
       if (touched && z > 0) touched[y * w + x] = 1;
     }
@@ -646,6 +858,7 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
   const fabT = trousers === fabric ? fabJ : trousers.color ? fabricModel(trousers) : null;
   const two = fabT !== fabJ;
   const tl = tie.color ? lin3(tie.color) : null;
+  const silk = data.set !== 'ghost'; // a tie (in the garment view G is the lining, painted flat)
   const cj = [0, 0, 0];
   const ct = [0, 0, 0];
 
@@ -672,18 +885,34 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
         for (let c = 0; c < 3; c++) cj[c] += (ct[c] - cj[c]) * q;
       }
       for (let c = 0; c < 3; c++) o[i + c] = o[i + c] * keep + cj[c] * wf;
-      if (doT) for (let c = 0; c < 3; c++) o[i + c] += toSrgb(tl[c] * s) * wt;
+      if (doT) { tieColor(tl, s, p, silk, TIE); for (let c = 0; c < 3; c++) o[i + c] += TIE[c] * wt; }
     } else {
-      for (let c = 0; c < 3; c++) o[i + c] = o[i + c] * keep + toSrgb(tl[c] * s) * wt;
+      tieColor(tl, s, p, silk, TIE);
+      for (let c = 0; c < 3; c++) o[i + c] = o[i + c] * keep + TIE[c] * wt;
     }
   }
   if (sh) {
     // the shirt: its colour times its own shading (in linear light, as the cloth), soft at its outline
     const sc = lin3(shirt.color);
-    const { w8, lum } = sh;
+    const { w8, lum, white, near } = sh;
     for (let p = 0, i = 0; p < w * h; p++, i += 4) {
-      if (!w8[p] || (touched && touched[p])) continue;
+      if (touched && touched[p]) {
+        // the layer's own shirt (light, neutral, opaque), next to this picture's shirt
+        if (!near[p] || o[i + 3] < 200) continue;
+        const mx = Math.max(o[i], o[i + 1], o[i + 2]), mn = Math.min(o[i], o[i + 1], o[i + 2]);
+        if (mx < 140 || mx - mn > 0.1 * mx + 6) continue;
+        const l = Math.min(1.06, (0.2126 * TO_LIN[o[i]] + 0.7152 * TO_LIN[o[i + 1]] + 0.0722 * TO_LIN[o[i + 2]]) / white);
+        for (let c = 0; c < 3; c++) o[i + c] = toSrgb(sc[c] * l);
+        continue;
+      }
+      if (!w8[p]) continue;
       const z = w8[p] / 255, l = lum[p];
+      if (m[i + 1] > 0 && m[i] === 0 && tl) {
+        // a tie-edge pixel: the tie's share stays; the photo's share left beside it becomes the shirt
+        const share = 1 - m[i + 1] / 255, io = img.data;
+        for (let c = 0; c < 3; c++) o[i + c] += (toSrgb(sc[c] * l) - io[i + c]) * share * z;
+        continue;
+      }
       for (let c = 0; c < 3; c++) o[i + c] += (toSrgb(sc[c] * l) - o[i + c]) * z;
     }
   }

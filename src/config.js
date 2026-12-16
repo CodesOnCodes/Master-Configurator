@@ -49,26 +49,44 @@ export const TROUSER_FABRICS = [
  * (tools/process_people.py). A model without a name here is called "Model 2", "Model 3", ... in turn. */
 export const PEOPLE_LABELS = { original: 'Model 1' };
 
+// Tie colours: woven silk in the muted shades real ties come in (painted matte, with a fine twill, in
+// src/recolor.js; the photo's own satin red is no longer used). Free, like the shirt. Ids of the first six are
+// kept, so saved designs still open.
 export const TIES = [
-  v('red', 'Red', { color: null, chip: '#a01c2c' }),
-  v('navy', 'Navy', { color: '#1c2c52' }),
-  v('silver', 'Silver', { color: '#b8bcc4' }),
-  v('black', 'Black', { color: '#16161a' }),
-  v('green', 'Green', { color: '#2e5a45' }),
-  v('gold', 'Gold', { color: '#b08d3c' }),
+  v('red', 'Claret', { color: '#8c2232' }),
+  v('burgundy', 'Burgundy', { color: '#5a1a26' }),
+  v('navy', 'Navy', { color: '#1d2946' }),
+  v('royal', 'Royal blue', { color: '#2c4679' }),
+  v('steel', 'Steel blue', { color: '#5f7893' }),
+  v('teal', 'Teal', { color: '#24504f' }),
+  v('green', 'Bottle green', { color: '#24443a' }),
+  v('olive', 'Olive', { color: '#55573a' }),
+  v('gold', 'Mustard', { color: '#a1803c' }),
+  v('rust', 'Rust', { color: '#8a4630' }),
+  v('brown', 'Chocolate', { color: '#45302a' }),
+  v('rose', 'Dusty rose', { color: '#a87c80' }),
+  v('plum', 'Plum', { color: '#4e2e4a' }),
+  v('silver', 'Silver', { color: '#a6aab2' }),
+  v('charcoal', 'Charcoal', { color: '#393b40' }),
+  v('black', 'Black', { color: '#17171a' }),
 ];
 
 // Shirt colours: muted, as real shirtings are. color: null keeps the photo's white shirt. Free (confirmed by the owner), like the tie.
 // Painted in the browser on the shirt the pictures show (src/recolor.js, shirtMap); the garment view has no shirt.
 export const SHIRTS = [
   v('white', 'White', { color: null, chip: '#f6f5f1' }),
-  v('sky', 'Sky blue', { color: '#c4d6e8' }),
-  v('blue', 'Oxford blue', { color: '#9fb8d6' }),
-  v('pink', 'Pale pink', { color: '#efd2d4' }),
-  v('lavender', 'Lavender', { color: '#d5cfe6' }),
-  v('ecru', 'Ecru', { color: '#eee5d1' }),
-  v('grey', 'Pearl grey', { color: '#cfd0d2' }),
-  v('black', 'Black', { color: '#2a2a2d' }),
+  v('ecru', 'Ecru', { color: '#efe7d6' }),
+  v('sky', 'Sky blue', { color: '#cddcec' }),
+  v('blue', 'Oxford blue', { color: '#a8bed8' }),
+  v('chambray', 'Chambray', { color: '#8ea4bf' }),
+  v('pink', 'Pale pink', { color: '#efd6d6' }),
+  v('lavender', 'Lavender', { color: '#d9d3e6' }),
+  v('mint', 'Mint', { color: '#d4e3d8' }),
+  v('butter', 'Butter', { color: '#efe5c6' }),
+  v('grey', 'Pearl grey', { color: '#d3d4d6' }),
+  v('navy', 'Navy', { color: '#2d3a52' }),
+  v('charcoal', 'Charcoal', { color: '#45474c' }),
+  v('black', 'Black', { color: '#262629' }),
 ];
 
 // Inside lining of the jacket. Drawn in the garment (ghost mannequin) view, where the lining shows.

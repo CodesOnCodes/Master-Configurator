@@ -33,9 +33,9 @@ const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.
 // The tailoring moment lasts at least this long, so it reads as a transition and not a flicker.
 const TAILOR_MS = 1150;
 const UNVEIL_MS = 1200;
-// Front <-> back: 'turn' (the man narrows as if turning side-on, a shadow passes, the other side opens out) or
-// 'fade' (a soft cross-fade). A page address ending in ?turn=fade or ?turn=turn picks one, to compare them.
-const TURN_STYLE = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('turn')) || 'turn';
+// Front <-> back: 'turn' (the man narrows as if turning side-on, a shadow passes, the other side opens out; the
+// owner's choice) or 'fade' (a soft cross-fade).
+const TURN_STYLE = 'turn';
 const TURN_MS = 900;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

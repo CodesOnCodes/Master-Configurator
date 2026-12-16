@@ -60,8 +60,8 @@ builds the images with AI.
   below each column's lowest jacket pixel and the belt, outside 4 px of the jacket). The back of the jacket is the
   same for every lapel, button and style; the jacket covers the back pockets.
 - Front <-> back is shown as a turn (`TURN_STYLE` in `Preview.jsx`, CSS `turn-out` / `turn-in`): the old side
-  narrows toward the man's centre line and darkens a little, the new side opens out of it (about 0.9 s). SAMPLE,
-  not yet chosen by the owner: `?turn=fade` at the end of the page address shows the soft cross-fade instead.
+  narrows toward the man's centre line and darkens a little, the new side opens out of it (about 0.9 s). Chosen
+  by the owner over a soft cross-fade (`TURN_STYLE = 'fade'`). Reduced motion: a plain switch.
 - The controls float at the top right of the picture's frame. The Trousers step takes the jacket off; choosing a vent turns
   the model to the back, back pockets to the back with the jacket off, pleats to the front with the jacket off.
   The other models from behind: one AI back image each (`model_back_people__<id>`), turned into a head-and-hands

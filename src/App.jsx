@@ -77,6 +77,22 @@ export default function App({ onAddToCart }) {
   const [notices, setNotices] = useState([]);
   const [stepIdx, setStepIdx] = useState(0);
   const [showGarment, setShowGarment] = useState(false);
+  // the options drawer (large screens): hidden, the picture takes the whole width; remembered on this device
+  const [panelOpen, setPanelOpenState] = useState(() => {
+    try {
+      return localStorage.getItem('mh-panel') !== 'hidden';
+    } catch {
+      return true;
+    }
+  });
+  const setPanelOpen = (open) => {
+    setPanelOpenState(open);
+    try {
+      localStorage.setItem('mh-panel', open ? 'open' : 'hidden');
+    } catch {
+      /* private mode: not remembered */
+    }
+  };
   // which model (person) the suit is shown on: a viewing choice, not part of the order; remembered on this device
   const [person, setPersonState] = useState(() => {
     try {
@@ -106,6 +122,7 @@ export default function App({ onAddToCart }) {
   const goTo = (i) => {
     setStepIdx(i);
     setNotices([]);
+    setPanelOpen(true);
   };
 
   return (
@@ -145,12 +162,24 @@ export default function App({ onAddToCart }) {
         </button>
       </header>
 
-      <main className="layout">
+      <main className={`layout ${panelOpen ? '' : 'panel-hidden'}`}>
         <section className="stage" aria-label="Preview">
           <Preview config={config} focus={STEP_FOCUS[step.id] ?? 'full'} onShowGarment={() => setShowGarment(true)} person={person} onPerson={setPerson} />
         </section>
 
+        {!panelOpen && (
+          <button type="button" className="panel-tab" onClick={() => setPanelOpen(true)} aria-label={`Show the options: ${step.label}`}>
+            <span className="panel-tab-step">
+              {ROMAN[stepIdx]} · {step.label}
+            </span>
+            <strong>{formatPrice(shownTotal)}</strong>
+            <span className="panel-tab-open">Options</span>
+          </button>
+        )}
         <section className="panel" aria-label="Options">
+          <button type="button" className="panel-hide" onClick={() => setPanelOpen(false)} title="Hide the options: the suit takes the whole screen">
+            Hide <span aria-hidden="true">›</span>
+          </button>
 
           {notices.length > 0 && (
             <div className="notice" role="status">
@@ -197,7 +226,7 @@ export default function App({ onAddToCart }) {
                 Back
               </button>
               {stepIdx < STEPS.length - 1 && (
-                <button className="btn primary" onClick={() => goTo(stepIdx + 1)}>
+                <button className="btn primary" aria-label={`Next: ${STEPS[stepIdx + 1].label}`} onClick={() => goTo(stepIdx + 1)}>
                   Next<span className="next-label">: {STEPS[stepIdx + 1].label}</span>
                 </button>
               )}

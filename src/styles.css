@@ -1164,19 +1164,21 @@ summary:hover { color: var(--gold-hi); }
 }
 
 /* ------------------------------------------------------------ large screens: the suit is the hero
-   The page is exactly one screen: a slim header (brand, the steps, Start over), the picture filling the big
-   left area at full height, and the options in a narrower column that scrolls on its own, its price and
-   Next always in view. */
+   The page is exactly one screen: a slim header (brand, the steps, Start over), the picture filling the whole
+   height of a large frame, its controls floating in the empty ivory beside the man (top corners, bottom
+   corners), and the options in a slim drawer on the right that can be hidden (a thin tab then stays at the
+   edge: step, price, Options); its price and Next are always in view. */
+.panel-tab, .panel-hide { display: none; }
 @media (min-width: 901px) {
   .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
-  .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 28px; padding: 10px 28px; }
+  .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 28px; padding: 8px 28px; }
   .topbar::after { left: 28px; right: 28px; }
-  .brand-mark { width: 38px; height: 38px; }
+  .brand-mark { width: 36px; height: 36px; }
   .brand { gap: 11px; }
-  .brand-name { font-size: 19px; letter-spacing: 0.28em; }
-  .tagline { font-size: 13px; margin-top: 4px; }
+  .brand-name { font-size: 18px; letter-spacing: 0.28em; }
+  .tagline { font-size: 12.5px; margin-top: 4px; }
   .topbar .steps { justify-content: center; border: 0; padding: 0; }
-  .topbar .step { padding: 12px 11px 14px; font-size: 11.5px; letter-spacing: 0.16em; }
+  .topbar .step { padding: 11px 11px 13px; font-size: 11.5px; letter-spacing: 0.16em; }
   .topbar .step::after { bottom: 4px; }
 
   .layout {
@@ -1184,48 +1186,119 @@ summary:hover { color: var(--gold-hi); }
     min-height: 0;
     max-width: none;
     width: 100%;
-    grid-template-columns: minmax(0, 1fr) clamp(360px, 31vw, 470px);
-    gap: 22px;
-    padding: 16px 28px 18px;
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 350px);
+    gap: 16px;
+    padding: 12px 20px 14px;
     align-items: stretch;
   }
+  .layout.panel-hidden { grid-template-columns: minmax(0, 1fr) 54px; }
+  .layout.panel-hidden .panel { display: none; }
   .stage { position: relative; top: 0; min-height: 0; }
-  .stage-frame {
-    height: 100%;
+  .stage-frame { height: 100%; padding: 0; }
+  .stage-photo { position: absolute; inset: 6px 0; width: auto; height: auto; aspect-ratio: auto; }
+  /* the controls float over the frame's empty sides; clicks between them still reach the picture */
+  .stage-tools {
+    position: absolute;
+    z-index: 4;
+    top: 16px;
+    left: 18px;
+    right: 18px;
+    margin: 0;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    padding: 16px 22px 12px;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    gap: 8px;
+    pointer-events: none;
   }
-  .stage-tools { margin: 0 0 10px; }
-  .stage-photo { height: 100%; width: 100%; aspect-ratio: auto; }
+  .stage-tools > * { pointer-events: auto; }
+  .garment-open { grid-column: 1; grid-row: 1; justify-self: start; }
+  .side-ctrl { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; }
+  .zoom-ctrl { grid-column: 2; grid-row: 2; justify-self: end; margin: 0; }
   .stage-caption {
+    position: absolute;
+    z-index: 4;
+    left: 20px;
+    right: 18px;
+    bottom: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
     flex-direction: row;
     justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px 22px;
+    align-items: flex-end;
+    gap: 16px;
     text-align: left;
-    margin-top: 10px;
+    pointer-events: none;
   }
-  .cap-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .stage-picks { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 10px 20px; margin-top: 0; }
+  .stage-caption > * { pointer-events: auto; }
+  .cap-text { display: flex; flex-direction: column; gap: 3px; max-width: 210px; }
+  .cap-text span { line-height: 1.7; }
+  .stage-picks { align-items: flex-end; gap: 10px; margin-top: 0; }
+  .people { justify-content: flex-end; }
+  .views { display: grid; grid-template-columns: repeat(2, auto); justify-content: end; gap: 6px; }
+  .view-chip { background: rgba(245, 239, 227, 0.75); }
+  .view-chip.on { background: #1d1a15; }
 
   .panel { min-height: 0; height: 100%; overflow: hidden; }
-  .panel-body { overflow-y: auto; min-height: 0; padding: 4px 28px 28px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-  .step-kicker { margin-top: 20px; }
-  .step-title { font-size: 38px; }
-  .panel-foot { position: static; }
-  .site-foot { display: none; }
-}
-@media (min-width: 901px) {
-  .panel-foot { padding: 14px 22px; }
-  .foot-total small { white-space: nowrap; }
-  .foot-nav .btn { white-space: nowrap; padding: 12px 16px; letter-spacing: 0.14em; }
-}
-@media (min-width: 901px) and (max-width: 1380px) {
-  .foot-total strong { font-size: 30px; }
-  .foot-total small { letter-spacing: 0.18em; }
+  .panel-hide {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    z-index: 3;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    transition: color 0.3s, border-color 0.3s;
+  }
+  .panel-hide span { font-size: 14px; line-height: 1; letter-spacing: 0; }
+  .panel-hide:hover { color: var(--gold-hi); border-color: var(--gold-lo); }
+  .panel-body { overflow-y: auto; min-height: 0; padding: 0 22px 26px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .step-kicker { margin-top: 18px; }
+  .step-title { font-size: 34px; }
+  .group { margin-top: 22px; }
+  .swatches { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+  .dots { gap: 10px; }
+  .panel-foot { position: static; padding: 12px 18px; }
+  .foot-total small { white-space: nowrap; letter-spacing: 0.18em; }
+  .foot-total strong { font-size: 28px; }
+  .foot-nav { gap: 8px; }
+  .foot-nav .btn { white-space: nowrap; padding: 11px 14px; letter-spacing: 0.12em; }
   .foot-nav .btn.primary .next-label { display: none; }
+  .site-foot { display: none; }
+
+  /* the hidden drawer's tab */
+  .panel-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    height: 100%;
+    padding: 16px 0;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: linear-gradient(180deg, rgba(29, 26, 21, 0.92), rgba(18, 16, 13, 0.94));
+    color: var(--muted);
+    transition: border-color 0.3s, color 0.3s;
+  }
+  .panel-tab:hover { border-color: var(--gold-lo); color: var(--gold-hi); }
+  .panel-tab-step, .panel-tab-open {
+    writing-mode: vertical-rl;
+    font-size: 10.5px;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .panel-tab strong { writing-mode: vertical-rl; font: 500 22px var(--serif); color: var(--gold-hi); }
+  .panel-tab-open { color: #1b160e; background: var(--gold-grad); padding: 14px 8px; border-radius: 2px; }
 }
 /* a narrow desktop: the header gets tighter, the steps keep their place */
 @media (min-width: 901px) and (max-width: 1180px) {
@@ -1233,7 +1306,10 @@ summary:hover { color: var(--gold-hi); }
   .tagline { display: none; }
   .brand-name { font-size: 16px; letter-spacing: 0.2em; }
   .topbar .step { padding: 12px 7px 14px; font-size: 10.5px; letter-spacing: 0.1em; gap: 6px; }
-  .layout { padding: 12px 18px 14px; gap: 16px; }
+  .layout { padding: 10px 14px 12px; gap: 12px; }
+  .stage-caption .people-label { display: none; }
+  .person-chip { width: 20px; height: 20px; }
+  .cap-text { max-width: 180px; }
 }
 
 /* ------------------------------------------------------------ small screens */

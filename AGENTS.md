@@ -129,6 +129,15 @@ builds the images with AI.
 - `src/components/Preview.jsx`: canvas, approximate badge, zoom (wheel, click, drag, pinch; framings in `VIEWS`, chosen per step by
   `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS`). `src/recolor.js`: recolouring (cloth, tie, shirt; see-through fixes). `src/swatch.js`: the cloth chips
   in the option lists and the garment view (an option with `color: null` gives its chip colour in `chip`).
+- Layout (owner's request: the suit is the main focus): on screens over 900 px the page is exactly one screen:
+  a slim header (brand, the six steps, Start over; `App.jsx`), the picture filling the large left area at full
+  height (toolbar above it, cloth name + Model + view chips in one row below), the options in a narrower right
+  column (`clamp(360px, 31vw, 470px)`) that scrolls on its own, price and Back / Next always in view. The
+  picture's viewport is as wide as the frame; the picture itself is a 2:3 box centred in it (`.zoomer`, container
+  units), so a zoomed picture fills the frame's width (`local()` in `Preview.jsx` maps the pointer to the box).
+  Phones: steps as a swipeable row under the brand, the picture sticky at the top (40% of the screen height),
+  the price bar fixed to the bottom of the screen (the panel has no blur or entrance animation there, as either
+  would hold the fixed bar inside it).
 - `src/styles.css`: the Maison Hardman look (dark and gold, colour and font variables at the top). Fonts (Cormorant Garamond, Jost)
   load from Google Fonts in `index.html`; without a connection the page falls back to Georgia/system fonts.
 

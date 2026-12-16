@@ -170,9 +170,13 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     setView(VIEWS[focus] ?? VIEWS.full);
   }, [focus, setView]);
 
+  // Pointer position in the picture's own box (2:3, centred in the viewport, which can be wider: a zoomed
+  // picture then shows across the whole frame instead of stopping at its box).
   const local = (e) => {
     const r = viewport.current.getBoundingClientRect();
-    return { cx: (e.clientX - r.left) / r.width, cy: (e.clientY - r.top) / r.height, w: r.width, h: r.height };
+    const w = Math.min(r.width, (r.height * 2) / 3), h = (w * 3) / 2;
+    const left = r.left + (r.width - w) / 2, top = r.top + (r.height - h) / 2;
+    return { cx: (e.clientX - left) / w, cy: (e.clientY - top) / h, w, h };
   };
 
   // Wheel zoom needs a non-passive listener so the page does not scroll at the same time.
@@ -362,8 +366,10 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
       </div>
 
       <div className="stage-caption">
-        <em key={`${fabric.id}-${trousers.id}`}>{cloth}</em>
-        <span>{caption}</span>
+        <div className="cap-text">
+          <em key={`${fabric.id}-${trousers.id}`}>{cloth}</em>
+          <span>{caption}</span>
+        </div>
         <div className="stage-picks">
           {PEOPLE.length > 1 && (
             <div className="people" role="radiogroup" aria-label="Model">

@@ -113,7 +113,6 @@ export default function App({ onAddToCart }) {
       <Intro />
 
       <header className="topbar">
-        <span className="topbar-side">Bespoke tailoring · Accra</span>
         <div className="brand">
           <Monogram className="brand-mark" />
           <div className="brand-text">
@@ -121,6 +120,19 @@ export default function App({ onAddToCart }) {
             <span className="tagline">The Suit Atelier</span>
           </div>
         </div>
+        <nav className="steps" aria-label="Steps">
+          {STEPS.map((s, i) => (
+            <button
+              key={s.id}
+              className={`step ${i === stepIdx ? 'on' : ''} ${i < stepIdx ? 'done' : ''}`}
+              aria-current={i === stepIdx ? 'step' : undefined}
+              onClick={() => goTo(i)}
+            >
+              <span className="step-n">{ROMAN[i]}</span>
+              <span>{s.label}</span>
+            </button>
+          ))}
+        </nav>
         <button
           className="link topbar-side right"
           onClick={() => {
@@ -139,19 +151,6 @@ export default function App({ onAddToCart }) {
         </section>
 
         <section className="panel" aria-label="Options">
-          <nav className="steps" aria-label="Steps">
-            {STEPS.map((s, i) => (
-              <button
-                key={s.id}
-                className={`step ${i === stepIdx ? 'on' : ''} ${i < stepIdx ? 'done' : ''}`}
-                aria-current={i === stepIdx ? 'step' : undefined}
-                onClick={() => goTo(i)}
-              >
-                <span className="step-n">{ROMAN[i]}</span>
-                <span>{s.label}</span>
-              </button>
-            ))}
-          </nav>
 
           {notices.length > 0 && (
             <div className="notice" role="status">
@@ -199,7 +198,7 @@ export default function App({ onAddToCart }) {
               </button>
               {stepIdx < STEPS.length - 1 && (
                 <button className="btn primary" onClick={() => goTo(stepIdx + 1)}>
-                  Next: {STEPS[stepIdx + 1].label}
+                  Next<span className="next-label">: {STEPS[stepIdx + 1].label}</span>
                 </button>
               )}
             </div>

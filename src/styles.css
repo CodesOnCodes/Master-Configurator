@@ -230,10 +230,15 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
 .stage-photo.zoomed { cursor: grab; touch-action: none; }
 .stage-photo.zoomed:active { cursor: grabbing; }
 
-/* Zoom layer: framing moves with a long, soft glide; gestures follow the hand directly. */
+/* Zoom layer: framing moves with a long, soft glide; gestures follow the hand directly. It is the picture's own
+   2:3 box, centred in the viewport (which may be wider; then a zoomed picture fills the frame's width). */
+.stage-photo { container-type: size; }
 .zoomer {
   position: absolute;
   inset: 0;
+  margin: auto;
+  width: min(100cqw, 100cqh * 2 / 3);
+  height: min(100cqh, 100cqw * 3 / 2);
   transform-origin: 0 0;
   mix-blend-mode: multiply; /* the photo's white backdrop takes on the frame's warm light */
   transition: transform 1.1s var(--ease);
@@ -474,10 +479,6 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
 .views { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 /* The model (person) the suit is shown on: small skin-tone chips. */
 .people { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; }
-/* The Model row adds one line under the picture: the picture gives up that height, so the frame still fits the screen. */
-@media (min-width: 901px) {
-  .stage-frame.has-people .stage-photo { width: min(100%, calc((100vh - 346px) * 2 / 3)); }
-}
 .stage-caption .people-label { margin-right: 4px; font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase; color: #7a6a52; }
 .person-chip {
   width: 22px;
@@ -1162,12 +1163,88 @@ summary:hover { color: var(--gold-hi); }
   animation: shimmer 9s linear infinite;
 }
 
+/* ------------------------------------------------------------ large screens: the suit is the hero
+   The page is exactly one screen: a slim header (brand, the steps, Start over), the picture filling the big
+   left area at full height, and the options in a narrower column that scrolls on its own, its price and
+   Next always in view. */
+@media (min-width: 901px) {
+  .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+  .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 28px; padding: 10px 28px; }
+  .topbar::after { left: 28px; right: 28px; }
+  .brand-mark { width: 38px; height: 38px; }
+  .brand { gap: 11px; }
+  .brand-name { font-size: 19px; letter-spacing: 0.28em; }
+  .tagline { font-size: 13px; margin-top: 4px; }
+  .topbar .steps { justify-content: center; border: 0; padding: 0; }
+  .topbar .step { padding: 12px 11px 14px; font-size: 11.5px; letter-spacing: 0.16em; }
+  .topbar .step::after { bottom: 4px; }
+
+  .layout {
+    flex: 1;
+    min-height: 0;
+    max-width: none;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) clamp(360px, 31vw, 470px);
+    gap: 22px;
+    padding: 16px 28px 18px;
+    align-items: stretch;
+  }
+  .stage { position: relative; top: 0; min-height: 0; }
+  .stage-frame {
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding: 16px 22px 12px;
+  }
+  .stage-tools { margin: 0 0 10px; }
+  .stage-photo { height: 100%; width: 100%; aspect-ratio: auto; }
+  .stage-caption {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    text-align: left;
+    margin-top: 10px;
+  }
+  .cap-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .stage-picks { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 10px 20px; margin-top: 0; }
+
+  .panel { min-height: 0; height: 100%; overflow: hidden; }
+  .panel-body { overflow-y: auto; min-height: 0; padding: 4px 28px 28px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .step-kicker { margin-top: 20px; }
+  .step-title { font-size: 38px; }
+  .panel-foot { position: static; }
+  .site-foot { display: none; }
+}
+@media (min-width: 901px) {
+  .panel-foot { padding: 14px 22px; }
+  .foot-total small { white-space: nowrap; }
+  .foot-nav .btn { white-space: nowrap; padding: 12px 16px; letter-spacing: 0.14em; }
+}
+@media (min-width: 901px) and (max-width: 1380px) {
+  .foot-total strong { font-size: 30px; }
+  .foot-total small { letter-spacing: 0.18em; }
+  .foot-nav .btn.primary .next-label { display: none; }
+}
+/* a narrow desktop: the header gets tighter, the steps keep their place */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .topbar { gap: 16px; padding: 10px 18px; }
+  .tagline { display: none; }
+  .brand-name { font-size: 16px; letter-spacing: 0.2em; }
+  .topbar .step { padding: 12px 7px 14px; font-size: 10.5px; letter-spacing: 0.1em; gap: 6px; }
+  .layout { padding: 12px 18px 14px; gap: 16px; }
+}
+
 /* ------------------------------------------------------------ small screens */
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 14px; }
-  .stage { position: sticky; top: 0; z-index: 5; margin: 0 -12px; padding: 8px 12px 12px; background: rgba(13, 12, 10, 0.8); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-  .stage-frame { width: fit-content; margin: 0 auto; padding: 12px 22px 8px; }
-  .stage-photo { width: min(calc(100vw - 80px), calc(34vh * 2 / 3)); }
+  .stage { position: sticky; top: 0; z-index: 5; margin: 0 -12px; padding: 6px 12px 8px; background: rgba(13, 12, 10, 0.8); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .stage-frame { width: fit-content; margin: 0 auto; padding: 10px 14px 4px; }
+  .stage-photo { width: min(calc(100vw - 60px), calc(40vh * 2 / 3)); }
+  .cap-text { display: none; }
+  /* (no blur or entrance movement on the panel here: either would hold the fixed price bar inside it) */
+  .panel { backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; }
   .stage-tools { margin: -4px 0 8px; gap: 8px; }
   .stage-caption { margin-top: 6px; padding-top: 6px; }
   .stage-caption em { font-size: 17px; }
@@ -1195,9 +1272,17 @@ summary:hover { color: var(--gold-hi); }
   .tailor-emblem { width: 64px; height: 64px; }
   .tailor-title { font-size: 17px; }
   .tailor-sub, .tailor-stitch { display: none; }
-  .topbar { grid-template-columns: 1fr auto; padding: 12px 14px; }
+  .topbar { grid-template-columns: 1fr auto; grid-template-areas: 'brand start' 'steps steps'; row-gap: 4px; padding: 10px 14px 0; }
   .topbar::after { left: 14px; right: 14px; }
-  .topbar-side:not(.right) { display: none; }
+  .brand { grid-area: brand; }
+  .topbar-side.right { grid-area: start; white-space: nowrap; font-size: 10px; letter-spacing: 0.22em; }
+  .topbar .steps { grid-area: steps; margin: 0 -14px; padding: 0 6px; border: 0; }
+  .topbar .step { padding: 10px 9px 12px; font-size: 10.5px; letter-spacing: 0.14em; gap: 6px; }
+  .topbar .step-n { font-size: 14px; }
+  /* the price and Next stay at the foot of the screen, never over the options */
+  .app { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .panel-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding-bottom: calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -18px 40px -20px rgba(0, 0, 0, 0.9); }
+  .site-foot { padding-bottom: 12px; }
   .brand-mark { width: 36px; height: 36px; }
   .brand { gap: 10px; min-width: 0; }
   .brand-name { font-size: 17px; letter-spacing: 0.18em; white-space: nowrap; }

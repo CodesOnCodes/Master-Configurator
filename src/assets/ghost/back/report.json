@@ -1,0 +1,86 @@
+{
+ "width": 1600,
+ "height": 900,
+ "split": 853,
+ "pictures": {
+  "jacket__centre": {
+   "scale": 0.9337,
+   "dx": 16,
+   "dy": 6,
+   "source": "jacket_back__vent_centre",
+   "clear_of_split": true,
+   "cloth_px": 365340
+  },
+  "jacket__none": {
+   "scale": 0.934,
+   "dx": 16,
+   "dy": 6,
+   "source": "jacket_back__master",
+   "clear_of_split": true,
+   "cloth_px": 364901
+  },
+  "jacket__side": {
+   "scale": 0.9315,
+   "dx": 17,
+   "dy": 7,
+   "source": "jacket_back__vent_side",
+   "clear_of_split": true,
+   "cloth_px": 364127
+  },
+  "trousers__regular_no_flap": {
+   "scale": 0.9337,
+   "dx": 16,
+   "dy": 8,
+   "source": "trousers_back__pocket_flap",
+   "clear_of_split": true,
+   "cloth_px": 222065
+  },
+  "trousers__regular_no_jetted": {
+   "scale": 0.934,
+   "dx": 16,
+   "dy": 6,
+   "source": "jacket_back__master",
+   "clear_of_split": true,
+   "cloth_px": 220805
+  },
+  "trousers__regular_yes_flap": {
+   "joined": "trousers__regular_yes_jetted + flap pockets",
+   "pockets": 2,
+   "cloth_px": 216029
+  },
+  "trousers__regular_yes_jetted": {
+   "scale": 0.9215,
+   "dx": 31,
+   "dy": 27,
+   "source": "trousers_back__regular_cuff",
+   "clear_of_split": true,
+   "cloth_px": 216029
+  },
+  "trousers__slim_no_flap": {
+   "joined": "trousers__slim_no_jetted + flap pockets",
+   "pockets": 2,
+   "cloth_px": 192091
+  },
+  "trousers__slim_no_jetted": {
+   "scale": 0.936,
+   "dx": 15,
+   "dy": 6,
+   "source": "trousers_back__slim_nocuff",
+   "clear_of_split": true,
+   "cloth_px": 192091
+  },
+  "trousers__slim_yes_flap": {
+   "joined": "trousers__slim_yes_jetted + flap pockets",
+   "pockets": 2,
+   "cloth_px": 196563
+  },
+  "trousers__slim_yes_jetted": {
+   "scale": 0.9248,
+   "dx": 28,
+   "dy": 19,
+   "source": "trousers_back__slim_cuff",
+   "clear_of_split": true,
+   "cloth_px": 196563
+  }
+ }
+}

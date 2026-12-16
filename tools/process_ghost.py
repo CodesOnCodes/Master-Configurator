@@ -146,8 +146,8 @@ def trouser_outline(fg, v, side):
     return (fg & ~side) | t
 
 
-def masks(rgb, split):
-    """returns cloth, lining, edge (bool) and alpha (uint8)"""
+def masks(rgb, split, find_lining=True):
+    """returns cloth, lining, edge (bool) and alpha (uint8). find_lining=False for the backs (no lining shows)."""
     rgb = rgb.astype(np.int16)
     h, w, _ = rgb.shape
     xx = np.ones((h, 1)) * np.arange(w)[None, :]
@@ -206,7 +206,7 @@ def masks(rgb, split):
     for i, sl in enumerate(ndi.find_objects(dl)):
         comp = dl[sl] == i + 1
         x = (sl[1].start + sl[1].stop) / 2
-        if x < split and comp.sum() > 1800 and abs(x - jcx) < 0.2 * jw:
+        if find_lining and x < split and comp.sum() > 1800 and abs(x - jcx) < 0.2 * jw:
             lining[sl] |= comp
     # Thin dark stalks (the shadow along a lapel edge, the line where the fronts overlap) are not lining:
     # take them off before anything is filled, or the lining colour runs down the lapels.

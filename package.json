@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "images": "python3 -I tools/process_model.py",
     "ghost": "python3 -I tools/process_ghost.py",
+    "ghost-back": "python3 -I tools/process_ghost_back.py",
     "parts": "python3 -I tools/split_parts.py",
     "people": "python3 -I tools/process_people.py",
     "views": "python3 -I tools/process_views.py",

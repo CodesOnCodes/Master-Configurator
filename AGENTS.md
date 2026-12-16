@@ -46,6 +46,13 @@ builds the images with AI.
   Its choices sit in one bar under the picture (owner's request: simpler, less crowded): tabs Cloth (Jacket when the
   trousers differ) | Trousers | Lining, each showing its current pick; only the open tab's flat swatches show, by
   collection; the price on the right. On phones the bar stacks and the swatches wrap.
+  Front / Back (pill at the top of the salon): from behind, the jacket comes from `src/assets/ghost/back/jacket__<vent>`
+  and the trousers from `trousers__<fit>_<cuffs>_<backPockets>` (each picture keeps only its own half; mask R cloth,
+  G 0, B outline), made by `tools/process_ghost_back.py` from the owner's 7 back pictures (`npm run ghost-back --
+  "<folder>"`; names in its SOURCES table; aligned to the front ghost master, each half to the back master's).
+  Flap pockets with slim or cuffed trousers were not generated: the flap picture's two pockets are laid on.
+  A 4th tab, Back, chooses the vent and back pockets (and turns to the back); the Lining tab turns to the front.
+  Back detail points: the vent, the back seam, the back pockets.
 
 ## Views: Front / Back and Jacket on / off
 - Pictures in `src/assets/views/` (webp + mask + parts, 1024x1536, all lined up with the front jacket master), made by
@@ -181,7 +188,7 @@ builds the images with AI.
 ## Status
 Done: 30 on-model front jackets (5 layouts x notch/peak x slim/standard/wide), fabric + tie recolour, pricing, order spec.
 18 cloths in two collections (`group` in `FABRICS`: 'The plains', 'Stripes & checks'); prices confirmed by the owner.
-30 ghost-mannequin product views (same keys) in "The garment" view, with a lining choice (7 colours, all priced 0 until the
+30 ghost-mannequin product views (same keys) in "The garment" view, and its back (3 vents x 8 trousers), with a lining choice (7 colours, all priced 0 until the
 owner sets prices in `LININGS` in `src/config.js`; the lining is in the order spec).
 Trousers in their own cloth (both views, order spec, summary). DEMO PRICING, not confirmed by the owner: the dearer of the
 two cloths' surcharges plus `SPLIT_CLOTH_FEE` ($20) in `src/config.js`.

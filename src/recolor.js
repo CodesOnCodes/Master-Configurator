@@ -18,8 +18,9 @@
 
 import ghostLayout from './assets/ghost_report.json';
 
-// Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own).
-const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*', './assets/views/*.webp', './assets/views/*.png'], { eager: true, query: '?url', import: 'default' });
+// Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own); 'ghost/back' is
+// the garment from behind (jacket__<vent>, trousers__<fit>_<cuffs>_<backPockets>); 'views' the model's other sides.
+const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/views/*.webp', './assets/views/*.png'], { eager: true, query: '?url', import: 'default' });
 const urlFor = (set, key, ext) => urls[`./assets/${set}/${key}.${ext}`];
 
 // --- tuning knobs ---------------------------------------------------------
@@ -270,21 +271,22 @@ function raw(set, key) {
     loadImg(urlFor(set, key, 'mask.png')),
     urlFor(set, key, 'parts.png') ? loadImg(urlFor(set, key, 'parts.png')) : null,
   ]).then(([a, b, c]) => {
+    const ghost = set.startsWith('ghost');
     const img = pixels(a);
     const restored = set === 'suits' ? closeSeeThrough(img) : null;
     const mask = pixels(b);
-    if (set !== 'ghost') backdropToShadow(img, mask);
+    if (!ghost) backdropToShadow(img, mask);
     const w = img.width, h = img.height;
     // trousers share per pixel, 0..255
     const parts = new Uint8Array(w * h);
     if (c) {
       const d = pixels(c).data;
       for (let p = 0; p < w * h; p++) parts[p] = d[p * 4];
-    } else if (set === 'ghost') {
+    } else if (ghost) {
       const x0 = Math.round((ghostLayout.split * w) / ghostLayout.width);
       for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
     }
-    if (set !== 'ghost') outlineToCloth(img, mask, parts);
+    if (!ghost) outlineToCloth(img, mask, parts);
     return { w, h, img, mask, parts, restored, set };
   });
 }
@@ -911,7 +913,7 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
   const soft = (fabJ && fabJ.pattern) || (fabT && fabT.pattern) ? softOf(data) : null; // only stripes and checks drape
   const two = fabT !== fabJ;
   const tl = tie.color ? lin3(tie.color) : null;
-  const silk = data.set !== 'ghost'; // a tie (in the garment view G is the lining, painted flat)
+  const silk = !data.set.startsWith('ghost'); // a tie (in the garment view G is the lining, painted flat)
   const cj = [0, 0, 0];
   const ct = [0, 0, 0];
 

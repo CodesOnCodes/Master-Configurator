@@ -1137,13 +1137,58 @@ summary:hover { color: var(--gold-hi); }
 .loupe.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .loupe.touch.on { transform: translate(-50%, calc(-100% - 40px)) scale(1); } /* above the finger */
 
+/* Front / Back of the garment: a small pill at the top of the salon */
+.salon-side {
+  position: absolute;
+  z-index: 4;
+  top: 16px;
+  left: 50%;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(28, 24, 18, 0.78);
+  backdrop-filter: blur(6px);
+  transform: translateX(-50%);
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+  animation: fade 0.6s ease 0.8s both;
+}
+.salon-side button {
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 9.5px;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: #b9ad94;
+  transition: background 0.3s, color 0.3s;
+}
+.salon-side button:hover:not(:disabled) { color: #f3ead6; }
+.salon-side button.on { background: rgba(201, 169, 110, 0.22); color: var(--gold-hi); }
+.salon-side button:disabled { opacity: 0.35; cursor: not-allowed; }
+.gbar-choice {
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+  transition: color 0.3s, border-color 0.3s, background 0.3s;
+}
+.gbar-choice:hover { color: var(--ink); }
+.gbar-choice.on { border-color: var(--gold); color: var(--gold-hi); background: rgba(201, 169, 110, 0.1); }
+
 /* the choice bar: one tab open at a time (Cloth, Trousers, Lining), flat cloth swatches, the price on the right */
 .garment-bar {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 28px;
-  padding: 12px 22px;
+  gap: 22px;
+  padding: 12px 20px;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: rgba(20, 18, 15, 0.7);
@@ -1155,8 +1200,8 @@ summary:hover { color: var(--gold-hi); }
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  min-width: 112px;
-  padding: 7px 16px 7px;
+  min-width: 0;
+  padding: 7px 15px 7px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -1400,13 +1445,17 @@ summary:hover { color: var(--gold-hi); }
   .garment { padding: 12px 10px 12px; gap: 10px; }
   .garment-close span:first-child { display: none; }
   .garment-close { padding: 4px; }
-  .rack { margin: 4vh 10px 0; }
+  .rack { margin: 46px 10px 0; }
   .salon-hint { font-size: 8.5px; letter-spacing: 0.12em; }
   .garment { grid-template-rows: auto auto auto; align-content: start; }
   .salon { aspect-ratio: 5 / 4; }
   .garment-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; padding: 10px; }
   .gbar-tabs { grid-column: 1 / -1; }
-  .gbar-tab { flex: 1; min-width: 0; padding: 6px 10px; }
+  .gbar-tab { flex: 1; min-width: 0; padding: 6px 8px; }
+  .gbar-tab-name { letter-spacing: 0.16em; }
+  .gbar-choice { padding: 6px 10px; letter-spacing: 0.08em; }
+  .salon-side { top: 8px; }
+  .salon-side button { padding: 5px 12px; font-size: 8.5px; }
   .gbar-tab-pick { font-size: 13px; overflow: hidden; max-width: 100%; }
   .gbar-panel { grid-column: 1 / -1; }
   .garment { align-content: center; }

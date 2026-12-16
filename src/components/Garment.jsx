@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FABRICS, LININGS, findValue, formatPrice, priceBreakdown, trouserCloth, twoCloths } from '../config.js';
+import { FABRICS, LININGS, OPTIONS, findValue, formatPrice, priceBreakdown, trouserCloth, twoCloths } from '../config.js';
 import { paint, loadVariant } from '../recolor.js';
 import { GHOST_VARIANTS, resolveVariant } from '../variants.js';
 import layout from '../assets/ghost_report.json';
@@ -24,12 +24,18 @@ function crops(geo) {
   };
   return { jacket: rect(geo.jacket), trousers: rect(geo.trousers) };
 }
+// the garment from behind: jacket by vent, trousers by fit, hem and back pockets (tools/process_ghost_back.py)
+const BACKS = new Set(Object.keys(import.meta.glob('../assets/ghost/back/*.webp')).map((p) => p.split('/').pop().replace('.webp', '')));
+const backKeys = (c) => ({ jacket: `jacket__${c.vent}`, trousers: `trousers__${c.fit}_${c.cuffs}_${c.backPockets}` });
+const HAS_BACK = (c) => { const k = backKeys(c); return BACKS.has(k.jacket) && BACKS.has(k.trousers); };
 const LOUPE = 190; // css px
 const TABS = [
   { id: 'cloth', label: 'Cloth' },
   { id: 'trousers', label: 'Trousers' },
   { id: 'lining', label: 'Lining' },
+  { id: 'back', label: 'Back' },
 ];
+const BACK_CHOICES = ['vent', 'backPockets']; // the Back tab's choices (order options, free)
 // the cloths in their collections, in the order of FABRICS
 const groups = FABRICS.reduce((out, f) => {
   const name = f.group || 'Cloths';
@@ -101,17 +107,38 @@ export default function Garment({ config, onChange, onClose }) {
   const [room, setRoom] = useState({ w: 0, h: 0 });
   const [open, setOpen] = useState(null); // which detail card is open
   const [tab, setTab] = useState('cloth'); // which choice the bar shows
+  const [side, setSide] = useState('front'); // the garment seen from the front or from behind
+  const back = side === 'back' && HAS_BACK(config);
+  const sources = useRef({});
   const [closing, setClosing] = useState(false);
   const closeBtn = useRef(null);
 
-  // Paint the full picture once, then hand each garment its half (two layers each, so changes crossfade).
+  // Paint the picture(s) once, then hand each garment its half (two layers each, so changes crossfade).
+  // From the front one picture holds both garments; from behind the jacket and the trousers come from their own
+  // pictures (the vent, and the fit / hem / back pockets, are drawn separately).
+  const bk = backKeys(config);
   useEffect(() => {
     let alive = true;
-    loadVariant(variant.key, 'ghost').then((data) => {
+    const want = back
+      ? [['jacket', bk.jacket, 'ghost/back'], ['trousers', bk.trousers, 'ghost/back']]
+      : [['both', variant.key, 'ghost']];
+    Promise.all(want.map(([, key, set]) => loadVariant(key, set))).then((all) => {
       if (!alive) return;
-      if (!source.current) source.current = document.createElement('canvas');
-      paint(source.current, data, fabric, lining, trousers);
-      const g = measure(data);
+      const g = {};
+      const canvasOf = {};
+      want.forEach(([id], i) => {
+        if (!sources.current[id]) sources.current[id] = document.createElement('canvas');
+        paint(sources.current[id], all[i], fabric, lining, trousers);
+        const m = measure(all[i]);
+        for (const piece of PIECES) {
+          if (id === 'both' || id === piece) {
+            g[piece] = m[piece];
+            canvasOf[piece] = sources.current[id];
+          }
+        }
+        if (id === 'both') g.lining = m.lining;
+      });
+      if (!g.lining) g.lining = null;
       const cr = crops(g);
       const next = ready ? 1 - frontRef.current : frontRef.current;
       for (const id of PIECES) {
@@ -122,7 +149,7 @@ export default function Garment({ config, onChange, onClose }) {
         c.height = k.h;
         const x = c.getContext('2d');
         x.clearRect(0, 0, k.w, k.h);
-        x.drawImage(source.current, k.x, k.y, k.w, k.h, 0, 0, k.w, k.h);
+        x.drawImage(canvasOf[id], k.x, k.y, k.w, k.h, 0, 0, k.w, k.h);
       }
       frontRef.current = next;
       setFront(next);
@@ -133,7 +160,7 @@ export default function Garment({ config, onChange, onClose }) {
     return () => {
       alive = false;
     };
-  }, [variant.key, fabric, trousers, lining]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', fabric, trousers, lining]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dialog behaviour: Escape closes, page behind does not scroll, focus starts on the close button.
   const close = () => {
@@ -207,8 +234,37 @@ export default function Garment({ config, onChange, onClose }) {
   });
 
   /* ---------------------------------------------------------------- detail points */
-  const spots = geo
-    ? [
+  const span = (g, f) => g.t + f * (g.b - g.t);
+  const spots = !geo
+    ? []
+    : back
+      ? [
+          config.vent !== 'none' && {
+            id: 'vent',
+            piece: 'jacket',
+            x: config.vent === 'centre' ? geo.jacket.cx : geo.jacket.cx - 0.24 * (geo.jacket.r - geo.jacket.l),
+            y: span(geo.jacket, 0.9),
+            title: label('vent'),
+            body: config.vent === 'centre' ? 'One opening at the centre seam' : 'An opening at each side seam',
+          },
+          {
+            id: 'back',
+            piece: 'jacket',
+            x: geo.jacket.cx,
+            y: span(geo.jacket, 0.35),
+            title: 'The back',
+            body: config.vent === 'none' ? 'Cut without a vent' : 'A centre seam, shaped to the waist',
+          },
+          {
+            id: 'pockets',
+            piece: 'trousers',
+            x: geo.trousers.cx, // on the centre seam, between the two pockets
+            y: span(geo.trousers, 0.14),
+            title: `${label('backPockets')} back pockets`,
+            body: `${label('fit')} fit · ${label('cuffs').toLowerCase()}`,
+          },
+        ].filter(Boolean)
+      : [
         {
           id: 'lapel',
           piece: 'jacket',
@@ -241,14 +297,19 @@ export default function Garment({ config, onChange, onClose }) {
           title: split ? `Trousers in ${trousers.label}` : 'Matching trousers',
           body: `${label('fit')} fit · ${label('pleats').toLowerCase()} · ${label('backPockets').toLowerCase()} back pockets · ${label('cuffs').toLowerCase()}`,
         },
-      ].filter(Boolean)
-    : [];
+      ].filter(Boolean);
+  // the lining shows only from the front, the vent and back pockets only from behind
+  const choose = (t) => {
+    setTab(t);
+    if (t === 'lining') setSide('front');
+    if (t === 'back' && HAS_BACK(config)) setSide('back');
+  };
 
   return (
     <div className={`garment ${closing ? 'closing' : ''}`} role="dialog" aria-modal="true" aria-label="The garment">
       <header className="garment-head">
         <div>
-          <p className="garment-kicker">The garment</p>
+          <p className="garment-kicker">The garment{back ? ' · from behind' : ''}</p>
           <h2 className="garment-title">
             {label('style')} <em>·</em> {label('buttons')} <em>·</em> {label('lapel')} lapel
           </h2>
@@ -266,6 +327,25 @@ export default function Garment({ config, onChange, onClose }) {
         <span className="corner tr" />
         <span className="corner bl" />
         <span className="corner br" />
+        <div className="salon-side" role="group" aria-label="Side">
+          {['front', 'back'].map((sd) => (
+            <button
+              key={sd}
+              type="button"
+              aria-pressed={side === sd}
+              className={side === sd ? 'on' : ''}
+              disabled={sd === 'back' && !HAS_BACK(config)}
+              onClick={() => {
+                setSide(sd);
+                setOpen(null);
+                if (sd === 'back' && tab === 'lining') setTab('back');
+                if (sd === 'front' && tab === 'back') setTab('cloth');
+              }}
+            >
+              {sd === 'front' ? 'Front' : 'Back'}
+            </button>
+          ))}
+        </div>
         <div ref={rack} className={`rack ${ready && scale ? 'ready' : ''}`}>
           {PIECES.map((id, n) => {
             const k = crop?.[id];
@@ -330,7 +410,8 @@ export default function Garment({ config, onChange, onClose }) {
       <footer className="garment-bar">
         <div className="gbar-tabs" role="tablist" aria-label="Choose">
           {TABS.map((t) => {
-            const pick = t.id === 'cloth' ? fabric : t.id === 'trousers' ? (split ? trousers : null) : lining;
+            if (t.id === 'back' && !BACKS.size) return null;
+            const pick = t.id === 'cloth' ? fabric : t.id === 'trousers' ? (split ? trousers : null) : t.id === 'lining' ? lining : null;
             return (
               <button
                 key={t.id}
@@ -340,12 +421,18 @@ export default function Garment({ config, onChange, onClose }) {
                 aria-selected={tab === t.id}
                 aria-controls="gbar-panel"
                 className={`gbar-tab ${tab === t.id ? 'on' : ''}`}
-                onClick={() => setTab(t.id)}
+                onClick={() => choose(t.id)}
               >
                 <span className="gbar-tab-name">{t.id === 'cloth' && split ? 'Jacket' : t.label}</span>
                 <span className="gbar-tab-pick">
-                  <i style={{ background: swatchBackground(pick ?? fabric) }} aria-hidden="true" />
-                  {pick ? pick.label : 'Same cloth'}
+                  {t.id === 'back' ? (
+                    label('vent')
+                  ) : (
+                    <>
+                      <i style={{ background: swatchBackground(pick ?? fabric) }} aria-hidden="true" />
+                      {pick ? pick.label : 'Same cloth'}
+                    </>
+                  )}
                 </span>
               </button>
             );
@@ -389,6 +476,32 @@ export default function Garment({ config, onChange, onClose }) {
                           onPick={() => onChange('trouserFabric', f.id)}
                         />
                       ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {tab === 'back' && (
+            <div className="gbar-swatches">
+              {BACK_CHOICES.map((k) => (
+                <div className="gbar-group" key={k} role="radiogroup" aria-label={OPTIONS[k].label}>
+                  <span className="gbar-group-name">{OPTIONS[k].label}</span>
+                  <div className="gbar-row">
+                    {OPTIONS[k].values.map((x) => (
+                      <button
+                        key={x.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={config[k] === x.id}
+                        className={`gbar-choice ${config[k] === x.id ? 'on' : ''}`}
+                        onClick={() => {
+                          onChange(k, x.id);
+                          setSide('back');
+                        }}
+                      >
+                        {x.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               ))}

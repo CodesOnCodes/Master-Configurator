@@ -31,8 +31,8 @@ const sameView = (a, b) => Math.abs(a.s - b.s) < 0.01 && Math.abs(a.x - b.x) < 0
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 // The tailoring moment lasts at least this long, so it reads as a transition and not a flicker.
-const TAILOR_MS = 1150;
-const UNVEIL_MS = 1200;
+const TAILOR_MS = 600;
+const UNVEIL_MS = 800;
 // Front <-> back: 'turn' (the man narrows as if turning side-on, a shadow passes, the other side opens out; the
 // owner's choice) or 'fade' (a soft cross-fade).
 const TURN_STYLE = 'turn';

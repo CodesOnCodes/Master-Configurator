@@ -144,7 +144,7 @@ builds the images with AI.
 - `src/views.js`: which picture the Front / Back and Jacket on / off view shows (see Views).
 - `src/components/Garment.jsx`: "The garment" view (ghost mannequin). Detail points are placed from each variant's own mask.
 - `src/components/Preview.jsx`: canvas, approximate badge, zoom (wheel, click, drag, pinch; framings in `VIEWS`, chosen per step by
-  `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS`). `src/recolor.js`: recolouring (cloth, tie, shirt; see-through fixes). `src/swatch.js`: the cloth chips
+  `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS` 0.6 s at least, then a 0.8 s unveil, `UNVEIL_MS`; shortened at the owner's request). `src/recolor.js`: recolouring (cloth, tie, shirt; see-through fixes). `src/swatch.js`: the cloth chips
   in the option lists and the garment view (an option with `color: null` gives its chip colour in `chip`).
 - Layout (owner's request: the suit is the main focus, as on Hockerty; options small or hidden): on screens over
   900 px the page is exactly one screen: a slim header (brand, the six steps, Start over; `App.jsx`), the picture

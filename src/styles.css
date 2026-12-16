@@ -245,7 +245,7 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
 }
 .stage-canvas.is-front { opacity: 1; z-index: 2; }
 .stage-canvas.is-under { opacity: 1; z-index: 1; transition: none; }
-.stage-canvas.is-front.unveil { animation: unveil 1.2s cubic-bezier(0.7, 0, 0.3, 1) backwards; transition: filter 0.9s var(--ease); }
+.stage-canvas.is-front.unveil { animation: unveil 0.8s cubic-bezier(0.7, 0, 0.3, 1) backwards; transition: filter 0.9s var(--ease); }
 .zoomer.veiled .stage-canvas.is-front { filter: blur(6px) saturate(0.8) brightness(1.05); }
 /* Front <-> back, as a turn: the old side narrows toward the man's centre line and darkens a little (side-on,
    away from the light), the new side opens out of it; they overlap for a moment so the figure never vanishes. */
@@ -276,7 +276,7 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
   pointer-events: none;
   background: linear-gradient(90deg, transparent, var(--gold) 18%, #fff4d2 50%, var(--gold) 82%, transparent);
   box-shadow: 0 0 12px 2px rgba(201, 169, 110, 0.6), 0 0 40px 6px rgba(255, 244, 210, 0.35);
-  animation: seam 1.2s cubic-bezier(0.7, 0, 0.3, 1) both;
+  animation: seam 0.8s cubic-bezier(0.7, 0, 0.3, 1) both;
 }
 @keyframes seam { from { top: 0; opacity: 0; } 8% { opacity: 1; } 88% { opacity: 1; } to { top: 100%; opacity: 0; } }
 

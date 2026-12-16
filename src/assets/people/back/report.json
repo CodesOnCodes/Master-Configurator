@@ -1,0 +1,64 @@
+{
+ "boxes": {
+  "head": [
+   0,
+   225,
+   330,
+   659
+  ],
+  "left": [
+   767,
+   986,
+   219,
+   378
+  ],
+  "right": [
+   765,
+   974,
+   609,
+   768
+  ]
+ },
+ "models": {
+  "model_b": {
+   "scale": 1.231,
+   "dx": -19,
+   "dy": 4,
+   "shoes_match": 0.918,
+   "suit_kept": 0.971,
+   "warnings": []
+  },
+  "model_c": {
+   "scale": 1.231,
+   "dx": -20,
+   "dy": 4,
+   "shoes_match": 0.918,
+   "suit_kept": 0.975,
+   "warnings": []
+  },
+  "model_d": {
+   "scale": 1.231,
+   "dx": -19,
+   "dy": 3,
+   "shoes_match": 0.914,
+   "suit_kept": 0.972,
+   "warnings": []
+  },
+  "model_e": {
+   "scale": 1.231,
+   "dx": -19,
+   "dy": 3,
+   "shoes_match": 0.916,
+   "suit_kept": 0.972,
+   "warnings": []
+  },
+  "model_f": {
+   "scale": 1.231,
+   "dx": -20,
+   "dy": 4,
+   "shoes_match": 0.92,
+   "suit_kept": 0.976,
+   "warnings": []
+  }
+ }
+}

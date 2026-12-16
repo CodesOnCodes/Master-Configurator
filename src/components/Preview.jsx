@@ -3,7 +3,7 @@ import { findValue, trouserCloth, twoCloths } from '../config.js';
 import { paint } from '../recolor.js';
 import { HAS_BACK, HAS_NO_JACKET, pictureFor } from '../views.js';
 import { resolveVariant } from '../variants.js';
-import { PEOPLE, loadPerson, fitFor } from '../people.js';
+import { PEOPLE, loadPerson, fitFor, hasBack } from '../people.js';
 
 /* ------------------------------------------------------------------ zoom
  * A view is { s, x, y }: zoom factor and the point of the picture (0..1) shown at the centre.
@@ -65,7 +65,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
   // Front or back, jacket on or off. Some choices turn the model to show what they change (see below).
   const [side, setSide] = useState('front');
   const [jacket, setJacket] = useState(true);
-  const backOk = HAS_BACK && person === 'original'; // the other models have no back pictures yet
+  const backOk = HAS_BACK && hasBack(person); // a model without a back layer is shown from the front only
   const shownSide = backOk ? side : 'front';
   const { variant, exact } = resolveVariant(config);
   const pic = pictureFor(config, variant.key, shownSide, jacket || !HAS_NO_JACKET);
@@ -117,7 +117,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     }
     const unveil = tailorRef.current && painted.current;
     const wait = unveil ? Math.max(0, TAILOR_MS - (performance.now() - tailorStart.current)) : 0;
-    Promise.all([pic.load(), loadPerson(person), sleep(wait)]).then(([data, who]) => {
+    Promise.all([pic.load(), loadPerson(person, shownSide), sleep(wait)]).then(([data, who]) => {
       if (!alive) return;
       const prev = frontRef.current;
       const next = painted.current ? 1 - prev : prev;
@@ -283,7 +283,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
                     aria-pressed={shownSide === sd}
                     className={shownSide === sd ? 'on' : ''}
                     disabled={sd === 'back' && !backOk}
-                    title={sd === 'back' && !backOk ? 'The back view shows Model 1 only, for now' : undefined}
+                    title={sd === 'back' && !backOk ? 'No back view for this model yet' : undefined}
                     onClick={() => setSide(sd)}
                   >
                     {sd === 'front' ? 'Front' : 'Back'}

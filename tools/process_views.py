@@ -116,6 +116,23 @@ def silhouette(a):
         sizes = ndi.sum(fg, lab, range(1, n + 1))
         fg = lab == (int(np.argmax(sizes)) + 1)
     fg = ndi.binary_fill_holes(fg)
+    # background enclosed by the figure (between the legs, closed off by the shoes' shadow; between the arms and the
+    # body; between a hand and the leg) stays background. A highlight on the white shirt is near-white too, but the
+    # shirt surrounds it on every side, so it stays
+    cand = fg & (dist < 8)
+    lab, n = ndi.label(cand)
+    bright = a.min(2) > 200
+    for i, sl in enumerate(ndi.find_objects(lab)):
+        comp = lab[sl] == i + 1
+        if comp.sum() < 15 or sl[0].start < 0.2 * H:  # (above: the collar, white between neck and jacket)
+            continue
+        y0, y1 = max(0, sl[0].start - 3), min(H, sl[0].stop + 3)
+        x0, x1 = max(0, sl[1].start - 3), min(W, sl[1].stop + 3)
+        big = np.zeros((y1 - y0, x1 - x0), bool)
+        big[sl[0].start - y0:sl[0].stop - y0, sl[1].start - x0:sl[1].stop - x0] = comp
+        ring = ndi.binary_dilation(big, iterations=2) & ~big
+        if bright[y0:y1, x0:x1][ring].mean() < 0.9:
+            fg[y0:y1, x0:x1] &= ~ndi.binary_dilation(big, iterations=1)
     ring = fg & ndi.binary_dilation(~fg, iterations=2)
     alpha = np.where(fg, 255, 0).astype(np.float32)
     alpha[ring] = np.clip(np.abs(a.astype(np.int16) - 250).max(2)[ring] / 40.0, 0.35, 1.0) * 255
@@ -142,6 +159,8 @@ def cloth_masks(a, kind):
         band = np.zeros_like(fabric)
         band[ct:int(H * 0.16)] = True
         cand = band & fg & (s < 0.2) & (v > 0.12) & (v < 0.8)
+        cand &= ~ndi.binary_dilation(a.min(2) > 200, iterations=2)  # not the white collar's shaded edge
+        fabric &= ~(band & ndi.binary_dilation(a.min(2) > 200, iterations=1))
         lab, n = ndi.label(cand | fabric)
         keep = np.unique(lab[fabric])
         fabric = fabric | (cand & np.isin(lab, keep[keep > 0]))

@@ -9,6 +9,13 @@ const zoneUrls = import.meta.glob('./assets/people/zone.png', { eager: true, que
 const fits = import.meta.glob('./assets/people/fit.json', { eager: true, import: 'default' });
 const reports = import.meta.glob('./assets/people/report.json', { eager: true, import: 'default' });
 
+// the same for the back view: one layer per model in people/back/ (tools/process_back_people.py)
+const backLayerUrls = import.meta.glob('./assets/people/back/*.webp', { eager: true, query: '?url', import: 'default' });
+const backZoneUrls = import.meta.glob('./assets/people/back/zone.png', { eager: true, query: '?url', import: 'default' });
+const backFits = import.meta.glob('./assets/people/back/fit.json', { eager: true, import: 'default' });
+const backZoneUrl = Object.values(backZoneUrls)[0];
+const backFit = Object.values(backFits)[0] ?? {};
+
 const zoneUrl = Object.values(zoneUrls)[0];
 const fit = Object.values(fits)[0] ?? {};
 const report = Object.values(reports)[0] ?? { models: {} };
@@ -45,10 +52,10 @@ function load(url) {
 }
 
 // where the layer applies, as a list of pixels: index, region (0 head, 1 left hand, 2 right hand), weight
-let zone = null;
-function loadZone() {
-  if (!zone) {
-    zone = load(zoneUrl).then((z) => {
+const zones = new Map();
+function loadZone(url) {
+  if (!zones.has(url)) {
+    zones.set(url, load(url).then((z) => {
       const d = z.data;
       const n = z.width * z.height;
       let count = 0;
@@ -65,21 +72,28 @@ function loadZone() {
         k++;
       }
       return { w: z.width, h: z.height, idx, reg, wgt };
-    });
+    }));
   }
-  return zone;
+  return zones.get(url);
 }
 
 const cache = new Map();
-/** The layer of model `id` (null for the original), ready for paint(). */
-export function loadPerson(id) {
+/** True when model `id` can be shown from behind. */
+export const hasBack = (id) => id === 'original' || Boolean(backZoneUrl && backLayerUrls[`./assets/people/back/${id}.webp`]);
+
+/** The layer of model `id` for the front or the back (null for the original), ready for paint(). */
+export function loadPerson(id, side = 'front') {
   if (!id || id === 'original' || !hasPerson(id)) return Promise.resolve(null);
-  if (!cache.has(id)) {
-    const url = layerUrls[`./assets/people/${id}.webp`];
-    cache.set(id, Promise.all([load(url), loadZone()]).then(([layer, z]) => ({ id, px: layer.data, ...z })));
+  const back = side === 'back';
+  if (back && !hasBack(id)) return Promise.resolve(null);
+  const k = `${side}/${id}`;
+  if (!cache.has(k)) {
+    const url = back ? backLayerUrls[`./assets/people/back/${id}.webp`] : layerUrls[`./assets/people/${id}.webp`];
+    cache.set(k, Promise.all([load(url), loadZone(back ? backZoneUrl : zoneUrl)]).then(([layer, z]) => ({ id, px: layer.data, ...z })));
   }
-  return cache.get(id);
+  return cache.get(k);
 }
 
 /** How far this jacket's head and hands sit from the master's: [[dx, dy] x 3], in REGIONS order. */
-export const fitFor = (variantKey) => REGIONS.map((r) => (fit[variantKey] ?? viewFit(variantKey))?.[r] ?? [0, 0]);
+export const fitFor = (variantKey) =>
+  REGIONS.map((r) => (fit[variantKey] ?? backFit[variantKey] ?? viewFit(variantKey))?.[r] ?? [0, 0]);

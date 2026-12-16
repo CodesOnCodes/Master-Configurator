@@ -8,7 +8,7 @@
   "collar_top": 195,
   "hem": 840,
   "vent_slits": 0,
-  "cloth_px": 407250,
+  "cloth_px": 407126,
   "tie_px": 0
  },
  "back_jacket__centre": {
@@ -21,7 +21,7 @@
   "collar_top": 195,
   "hem": 837,
   "vent_slits": 1,
-  "cloth_px": 404379,
+  "cloth_px": 404213,
   "tie_px": 0
  },
  "back_jacket__side": {
@@ -34,7 +34,7 @@
   "collar_top": 194,
   "hem": 835,
   "vent_slits": 2,
-  "cloth_px": 407426,
+  "cloth_px": 407283,
   "tie_px": 0
  },
  "back_trousers__regular_no_jetted": {
@@ -62,7 +62,7 @@
    642,
    667
   ],
-  "cloth_px": 175885,
+  "cloth_px": 175356,
   "tie_px": 0
  },
  "back_trousers__regular_yes_jetted": {
@@ -117,7 +117,7 @@
    666,
    676
   ],
-  "cloth_px": 183588,
+  "cloth_px": 183307,
   "tie_px": 21629
  },
  "front_trousers__regular_none_yes": {
@@ -145,7 +145,7 @@
    667,
    676
   ],
-  "cloth_px": 182029,
+  "cloth_px": 181629,
   "tie_px": 21690
  },
  "front_trousers__slim_none_no": {
@@ -173,7 +173,7 @@
    666,
    675
   ],
-  "cloth_px": 166961,
+  "cloth_px": 166586,
   "tie_px": 22008
  },
  "front_trousers__slim_single_no": {
@@ -187,7 +187,7 @@
    662,
    678
   ],
-  "cloth_px": 165960,
+  "cloth_px": 165552,
   "tie_px": 21902
  },
  "front_trousers__regular_single_yes": {
@@ -213,7 +213,7 @@
    662,
    678
   ],
-  "cloth_px": 166832,
+  "cloth_px": 166476,
   "tie_px": 21902
  },
  "back_trousers__slim_no_flap": {
@@ -226,7 +226,7 @@
    642,
    667
   ],
-  "cloth_px": 176124,
+  "cloth_px": 175595,
   "tie_px": 0
  },
  "back_trousers__regular_yes_flap": {

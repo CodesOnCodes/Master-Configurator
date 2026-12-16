@@ -12,7 +12,8 @@
     "ghost": "python3 -I tools/process_ghost.py",
     "parts": "python3 -I tools/split_parts.py",
     "people": "python3 -I tools/process_people.py",
-    "views": "python3 -I tools/process_views.py"
+    "views": "python3 -I tools/process_views.py",
+    "back-people": "python3 -I tools/process_back_people.py"
   },
   "dependencies": {
     "react": "^18.3.1",

@@ -2,7 +2,8 @@
 
 **Status:** images 2 to 8 are made and on the site (the owner saved them under the older names
 `model_back_nojacket__slim_nocuff`, `__regular_cuff`, `__slim_cuff`, `__pocket_flap`; `tools/process_views.py`
-reads those names). Still to make: 9 to 13, the other models' backs.
+reads those names). 9 to 13 are on the site too, from the owner's first attempt (December 2026), used as sent;
+remake them with the prompts below for a closer match to each model's front.
 
 ## Masters (already done)
 - `model_back__master.png`: the man from behind in the grey suit. The jacket has no vent; the sleeves show their

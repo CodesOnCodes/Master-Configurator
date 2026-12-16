@@ -61,7 +61,13 @@ builds the images with AI.
   same for every lapel, button and style; the jacket covers the back pockets.
 - The controls sit in the toolbar above the picture. The Trousers step takes the jacket off; choosing a vent turns
   the model to the back, back pockets to the back with the jacket off, pleats to the front with the jacket off.
-  Back is disabled for the other models (no back layers yet).
+  The other models from behind: one AI back image each (`model_back_people__<id>`), turned into a head-and-hands
+  layer by `tools/process_back_people.py` (`npm run back-people -- "<folder>"`; needs `npm run views` first) into
+  `src/assets/people/back/` (layer, zone, fit for every back picture, report). `loadPerson(id, side)` in
+  `src/people.js`; Back is disabled only for a model without a back layer.
+- Silhouette of the view pictures: enclosed near-white gaps (between the legs, arms and body, hand and leg) are
+  background unless the shirt surrounds them on every side (then they are a shirt highlight); not above 20% of the
+  height (the collar).
 
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.
@@ -119,8 +125,11 @@ images); the chips are called "Model 1" to "Model 6" (confirmed by the owner; no
 collar's left half is see-through in some jacket pictures (it touches the white backdrop, so `process_model.py` took it
 for background); it shows with every model.
 Front / Back and Jacket on / off views: done, from the owner's 14 images (`npm run views -- "<folder>"`, see the Views
-section). Still to make: the other models' backs (`model_back_people__model_b..f`, prompts in
-`docs/prompts/model_back_prompts.md`); until then Back is disabled for Models 2 to 6. Order options `vent` (none /
+section). The other models' backs: in, from the owner's 5 images, used as sent at the owner's request (taken in the
+order sent as model_b to model_f). Known: they do not match the fronts well: the same full wavy dark hair on all five
+(Model 4's front hair is brown, Model 6's short and straight) and hands only a little lighter than Model 1's. Better
+prompts per model are in `docs/prompts/model_back_prompts.md` (sections 9-13) if the owner remakes them. A tiny grey
+mark where the shirt collar meets the jacket collar at the back (in the AI picture itself). Order options `vent` (none /
 centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trousers step) are free (confirmed by the
 owner). Known: the back pictures keep the faint dark-red tie hairline at the back of the collar (it does not take the
 tie colour).

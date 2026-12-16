@@ -58,6 +58,19 @@ export const TIES = [
   v('gold', 'Gold', { color: '#b08d3c' }),
 ];
 
+// Shirt colours: muted, as real shirtings are. color: null keeps the photo's white shirt. Free, like the tie.
+// Painted in the browser on the shirt the pictures show (src/recolor.js, shirtMap); the garment view has no shirt.
+export const SHIRTS = [
+  v('white', 'White', { color: null, chip: '#f6f5f1' }),
+  v('sky', 'Sky blue', { color: '#c4d6e8' }),
+  v('blue', 'Oxford blue', { color: '#9fb8d6' }),
+  v('pink', 'Pale pink', { color: '#efd2d4' }),
+  v('lavender', 'Lavender', { color: '#d5cfe6' }),
+  v('ecru', 'Ecru', { color: '#eee5d1' }),
+  v('grey', 'Pearl grey', { color: '#cfd0d2' }),
+  v('black', 'Black', { color: '#2a2a2d' }),
+];
+
 // Inside lining of the jacket. Drawn in the garment (ghost mannequin) view, where the lining shows.
 // color: null keeps the lining as photographed (near-black). Prices are 0 until the owner sets them.
 export const LININGS = [
@@ -110,6 +123,7 @@ export const OPTIONS = {
     preview: true,
     values: [v('slim', 'Slim'), v('standard', 'Standard'), v('wide', 'Wide')],
   },
+  shirt: { label: 'Shirt', type: 'color', default: 'white', preview: true, values: SHIRTS },
   tie: { label: 'Tie', type: 'color', default: 'red', preview: true, values: TIES },
   lining: { label: 'Lining', type: 'color', default: 'black', preview: true, values: LININGS },
   // Back-view options. Free (confirmed by the owner); drawn in the Back view (src/views.js).
@@ -157,7 +171,7 @@ export const OPTIONS = {
 export const STEPS = [
   { id: 'fabric', label: 'Fabric', options: ['fabric'], note: 'The trousers can be cut from a different cloth in the Trousers step.' },
   { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'lapel', 'lapelWidth', 'lining', 'vent'], note: 'Vents are at the back of the jacket: choosing one turns the model round (Front / Back above the picture).' },
-  { id: 'styling', label: 'Tie', options: ['tie'] },
+  { id: 'styling', label: 'Shirt & tie', options: ['shirt', 'tie'] },
   { id: 'trousers', label: 'Trousers', options: ['trouserFabric', 'fit', 'pleats', 'backPockets', 'cuffs', 'vest'], note: `A second cloth adds a ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, and the dearer cloth's surcharge applies (demo prices). The model shows the trousers with the jacket off; the Jacket and Back buttons above the picture show them under the jacket and from behind. The waistcoat is not drawn yet.` },
   { id: 'size', label: 'Size', options: ['jacketSize', 'jacketLength', 'waist', 'trouserLength'] },
   { id: 'review', label: 'Review', options: [] },
@@ -243,6 +257,7 @@ export function buildOrderSpec(config) {
     jacket: { style: name('style'), buttons: name('buttons'), lapel: name('lapel'), lapelWidth: name('lapelWidth'), lining: name('lining'), vent: name('vent') },
     trousers: { cloth: trouserCloth(config).label, fit: name('fit'), pleats: name('pleats'), backPockets: name('backPockets'), hem: name('cuffs') },
     waistcoat: config.vest === 'yes',
+    shirt: name('shirt'),
     tie: name('tie'),
     size: { jacketChest: config.jacketSize, jacketLength: name('jacketLength'), trouserWaist: config.waist, trouserLength: name('trouserLength') },
     pricing: priceBreakdown(config),

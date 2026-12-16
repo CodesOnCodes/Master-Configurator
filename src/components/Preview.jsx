@@ -71,6 +71,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
   const pic = pictureFor(config, variant.key, shownSide, jacket || !HAS_NO_JACKET);
   const fabric = findValue('fabric', config.fabric);
   const tie = findValue('tie', config.tie);
+  const shirt = findValue('shirt', config.shirt);
   const trousers = trouserCloth(config);
   const cloth = twoCloths(config) ? `${fabric.label} jacket, ${trousers.label} trousers` : fabric.label;
 
@@ -123,7 +124,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
       const next = painted.current ? 1 - prev : prev;
       const el = canvases[next].current;
       if (!el) return;
-      paint(el, data, fabric, tie, trousers, who, who && fitFor(pic.fitKey));
+      paint(el, data, fabric, tie, trousers, who, who && fitFor(pic.fitKey), shirt);
       painted.current = true;
       frontRef.current = next;
       tailorRef.current = false;
@@ -138,7 +139,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     return () => {
       alive = false;
     };
-  }, [pic.key, fabric, trousers, tie, person]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pic.key, fabric, trousers, tie, shirt, person]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -------------------------------------------------------------- zoom state */
   const viewport = useRef(null);

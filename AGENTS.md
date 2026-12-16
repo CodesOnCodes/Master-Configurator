@@ -68,6 +68,27 @@ builds the images with AI.
 - Silhouette of the view pictures: enclosed near-white gaps (between the legs, arms and body, hand and leg) are
   background unless the shirt surrounds them on every side (then they are a shirt highlight); not above 20% of the
   height (the collar).
+- Trousers at the belt (`trousers_top` in `process_views.py`): the belt is found whole (its near-black leather
+  with gaps closed: sheen, stitching, loops, buckle), and the cloth runs up to its own lower edge per column;
+  the belt loops are cloth (light, even pieces that span the belt and run down into the trousers; the buckle's
+  metal is not). Known: a loop in deep shadow (front, right side) stays grey.
+- Hems (`trim_hems` in `process_model.py`, used by both tools): per leg, the cloth runs down through the
+  cuff's lower fold and stops at the first break, held to a few px of the leg's median hem, so the shoe's grey
+  shoulder and the backdrop behind the ankle are never cloth. The 30 jacket masks were fixed in place with
+  `python3 -I tools/trim_hems.py` (R channel only, parts set to trousers below 80% of the height).
+
+## Shirt colour and backdrop (in the browser, `src/recolor.js`)
+- `shirt` option (`SHIRTS` in `src/config.js`, free, Shirt & tie step, in the order spec). `shirtMap` finds the
+  shirt in any on-model picture: light neutral pixels that are not cloth or tie, between 11% and 64% of the
+  height, grown from the bright shirt into its shading; pieces with little bright shirt (buckle) are dropped,
+  and pieces nearly all pure white below the collar are backdrop. Small cuff pieces (48-56% of the height) count
+  if they are light and run along the sleeve. Painted as colour x the shirt's own shading (linear light); pixels
+  the other model's layer drew are skipped. The garment view has no shirt.
+- `closeSeeThrough` (jacket pictures only): the collar's left half and the left cuff that `process_model.py`
+  made see-through are made opaque again and filled from the shirt around them (the browser keeps no colour
+  under a transparent pixel).
+- `backdropToShadow` (on-model pictures): the opaque floor under the shoes and the white seen between arm and
+  body / hand and leg become see-through, keeping only their shadow; the shoes (leather and its shine) stay.
 
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.
@@ -106,7 +127,7 @@ builds the images with AI.
 - `src/views.js`: which picture the Front / Back and Jacket on / off view shows (see Views).
 - `src/components/Garment.jsx`: "The garment" view (ghost mannequin). Detail points are placed from each variant's own mask.
 - `src/components/Preview.jsx`: canvas, approximate badge, zoom (wheel, click, drag, pinch; framings in `VIEWS`, chosen per step by
-  `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS`). `src/recolor.js`: recolouring. `src/swatch.js`: the cloth chips
+  `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS`). `src/recolor.js`: recolouring (cloth, tie, shirt; see-through fixes). `src/swatch.js`: the cloth chips
   in the option lists and the garment view (an option with `color: null` gives its chip colour in `chip`).
 - `src/styles.css`: the Maison Hardman look (dark and gold, colour and font variables at the top). Fonts (Cormorant Garamond, Jost)
   load from Google Fonts in `index.html`; without a connection the page falls back to Georgia/system fonts.
@@ -121,9 +142,10 @@ two cloths' surcharges plus `SPLIT_CLOTH_FEE` ($20) in `src/config.js`.
 Known issues: the five `peak_slim` images look too like `notch_slim` (redo with a firmer prompt); faint leftover notch mark on some
 peak lapels; thin pink specks at the tie edge when the tie is white/black.
 Other models: switcher, tool and prompts done (see above). 5 models are in (`model_b` to `model_f`, from the owner's
-images); the chips are called "Model 1" to "Model 6" (confirmed by the owner; no names that refer to race). Known: the shirt
-collar's left half is see-through in some jacket pictures (it touches the white backdrop, so `process_model.py` took it
-for background); it shows with every model.
+images); the chips are called "Model 1" to "Model 6" (confirmed by the owner; no names that refer to race). The shirt
+collar's left half, see-through in some jacket pictures, is repaired in the browser (`closeSeeThrough`).
+Shirt colour (8 shirtings, free; confirm prices with the owner if any should cost extra), clean belt line and hems,
+and see-through floor shadows: done (see the Shirt colour section).
 Front / Back and Jacket on / off views: done, from the owner's 14 images (`npm run views -- "<folder>"`, see the Views
 section). The other models' backs: in, from the owner's 5 images, used as sent at the owner's request (taken in the
 order sent as model_b to model_f). Known: they do not match the fronts well: the same full wavy dark hair on all five

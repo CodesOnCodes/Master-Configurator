@@ -149,8 +149,47 @@ def masks(rgb):
     near_cloth = ndi.binary_dilation(fabric, iterations=3)
     neck_box = (xx > 0.36) & (xx < 0.68) & (yy < 0.45)
     fabric |= ring & near_cloth & (~shirt | (~neck_box & (yy > 0.12) & (yy < 0.45))) & ~tie & ~(yy < 0.145) & ~shoes & (s < 0.3) & (yy < 0.94)
+    fabric = trim_hems(rgb, fabric, fg)
     edge = ring & ndi.binary_dilation(fabric, iterations=1)
     return fg, fabric, tie, edge, alpha
+
+
+def trim_hems(rgb, fabric, fg, start=0.86, stop=0.96):
+    """The trousers end at the hem (or the cuff's lower edge). Per column of each leg, the cloth runs down from
+    `start` (a fraction of the height) and on through even, neutral grey of the same shade (the cuff's lower
+    fold, which is darker than the rest and is often missed), and stops at the first break; below it there is
+    only shoe, the backdrop showing behind the ankle and the floor. Within each leg the hem is held to a few px
+    of the leg's own median hem, so a shoe's grey shoulder or that backdrop gap never takes the cloth colour."""
+    h, w = fabric.shape
+    v = rgb.max(2).astype(np.float32) / 255
+    mn = rgb.min(2).astype(np.float32) / 255
+    s = np.where(v > 0, (v - mn) / np.maximum(v, 1e-3), 0)
+    y0, y1 = int(h * start), int(h * stop)
+    legs = ndi.binary_closing(fabric[y0 - 3:y0 + 4].any(0), structure=np.ones(5, bool))
+    end = np.full(w, -1)
+    for x in np.where(legs)[0]:
+        y = y0
+        while y + 1 < y1 and fabric[y + 1, x]:
+            y += 1
+        while (y + 1 < y1 and fg[y + 1, x] and s[y + 1, x] < 0.12 and 0.2 <= v[y + 1, x] <= 0.6
+               and abs(v[y + 1, x] - v[y, x]) < 0.06):
+            y += 1
+        end[x] = y
+    lab, n = ndi.label(legs)
+    for i in range(1, n + 1):
+        xs = np.where(lab == i)[0]
+        hem = int(np.median(end[xs]))
+        end[xs] = np.minimum(end[xs], hem + 5)
+        # a cuff stands a little proud of the leg: the columns just beside it take the nearest column's hem
+        for side, x in ((-1, xs.min()), (1, xs.max())):
+            for k in range(1, 7):
+                if 0 <= x + side * k < w and end[x + side * k] < 0:
+                    end[x + side * k] = end[x]
+    out = fabric.copy()
+    rows = np.arange(h)[:, None]
+    ext = (rows >= y0) & (rows <= end[None, :])
+    out[y0:] = (fabric | (ext & fg & (s < 0.12) & (v >= 0.2) & (v <= 0.6)))[y0:] & ext[y0:]
+    return out
 
 
 def main():

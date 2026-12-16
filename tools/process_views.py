@@ -169,7 +169,7 @@ def cloth_masks(a, kind):
         belt = belt_rows(a)
         info["belt"] = belt
         if belt:
-            fabric[:belt[1] + 3] = False  # the trousers start under the belt; above it is shirt
+            fabric = trousers_top(a, fabric, fg, belt, s, v)
             # grey shading on the shirt sleeves hanging beside the hips is not cloth: keep the trousers' own piece
             # (the biggest), and nothing far outside the belt
             lab, n = ndi.label(fabric)
@@ -193,6 +193,57 @@ def cloth_masks(a, kind):
     ring = fg & ndi.binary_dilation(~fg, iterations=2)
     edge = ring & ndi.binary_dilation(fabric, iterations=1)
     return fg, fabric, tie, edge, alpha, info
+
+
+def belt_mask(v, fg, belt):
+    """The whole belt: its near-black leather with the gaps in it closed (its lighter middle stripe, the
+    stitching, the loops and the buckle lying over it), the piece that runs through the belt rows."""
+    lo, hi = max(0, belt[0] - 25), min(H, belt[1] + 25)
+    dark = np.zeros((H, W), bool)
+    dark[lo:hi] = (v[lo:hi] < 55 / 255) & fg[lo:hi]
+    m = ndi.binary_closing(dark, structure=np.ones((11, 31), bool))
+    m = ndi.binary_fill_holes(m) & fg
+    m[:lo] = m[hi:] = False
+    lab, _ = ndi.label(m)
+    keep = np.unique(lab[belt[0]:belt[1] + 1])
+    return np.isin(lab, keep[keep > 0])
+
+
+def trousers_top(a, fabric, fg, belt, s, v):
+    """The trousers start under the belt; above it is shirt. Cloth is taken right up to the belt's own lower edge
+    (per column, as the belt curves and the buckle hangs lower: no colour line across the trousers and no colour
+    on the belt or the buckle), and the belt loops are cloth too: the light, neutral pieces inside the belt that
+    run down into the trousers (the buckle's frame is light as well, but the belt closes it off below)."""
+    bm = belt_mask(v, fg, belt)
+    rows = np.arange(H)[:, None]
+    has = bm.any(0)
+    bot = np.where(has, H - 1 - np.argmax(bm[::-1], axis=0), belt[1] + 2)
+    below = rows > bot[None, :]
+    fabric &= below
+    near = below & (rows <= belt[1] + 40) & has[None, :]
+    cand = near & fg & (s < 0.15) & (v > 0.18) & (v < 0.75)
+    lab, _ = ndi.label(cand | fabric)
+    keep = np.unique(lab[fabric])
+    fabric |= cand & np.isin(lab, keep[keep > 0])
+    inside = bm & (v >= 80 / 255) & (v < 0.85) & (s < 0.15)
+    # (a loop covers the belt from edge to edge; the belt's own sheen and light stripes do not, and would join them)
+    cols = inside.sum(0) >= 0.85 * np.maximum(bm.sum(0), 1)
+    inside &= ndi.binary_dilation(cols, iterations=2)[None, :]
+    lab, n = ndi.label(inside)
+    under = np.zeros_like(fabric)  # a pixel with trousers outside the belt just below it (within 4 px)
+    for k in range(1, 5):
+        under[:-k] |= fabric[k:] & ~bm[k:]
+    for i, sl in enumerate(ndi.find_objects(lab)):
+        comp = lab[sl] == i + 1
+        ys, xs = np.nonzero(comp)
+        ys, xs = ys + sl[0].start, xs + sl[1].start
+        height = sl[0].stop - sl[0].start
+        belt_h = bm[:, xs].sum(0).mean()
+        vv = v[ys, xs]  # cloth is evenly lit; the buckle's metal and the shirt beside the belt's ends are not
+        if (sl[1].stop - sl[1].start <= 22 and comp.sum() >= 30 and height >= 0.6 * belt_h
+                and under[ys, xs].sum() >= 3 and vv.std() < 0.09 and np.percentile(vv, 90) < 0.68):
+            fabric[ys, xs] = True
+    return fabric
 
 
 def hem_parts(a, fabric, legs_x):

@@ -163,6 +163,12 @@ builds the images with AI.
   owner's logo above its wordmark, whose lower edge was cut off in the file sent; `crest-64.png` the tab icon, set
   in `src/main.jsx` so the one-file build carries it). Shown by `Monogram` in `App.jsx` (header and opening curtain)
   beside the name set in type.
+- Speed (the owner found clicks slow: 2-4 s on a phone-speed CPU for Back, a vent, Jacket off): a picture is
+  prepared once (load, see-through fixes, edges, shading; about 0.3 s) and kept (`remember` in `recolor.js`, at
+  most `CACHE_MAX` = 8, about 20 MB each); the stripes' drape blur (`softOf`) is made only for patterned cloths,
+  on a 4x coarser grid; `grow` runs in one pass. `prepareNext` in `Preview.jsx` prepares, after each picture and
+  on each step, the other side, jacket on / off and (from behind, or on the Jacket step) the other vents, with
+  their shirt map (`warmShirt`), in idle time. Now about 0.1-0.35 s per click at the same CPU.
 - `src/styles.css`: the Maison Hardman look (dark and gold, colour and font variables at the top). Fonts (Cormorant Garamond, Jost)
   load from Google Fonts in `index.html`; without a connection the page falls back to Georgia/system fonts.
 

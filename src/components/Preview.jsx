@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { findValue, trouserCloth, twoCloths } from '../config.js';
-import { paint } from '../recolor.js';
+import { paint, warmShirt } from '../recolor.js';
 import { HAS_BACK, HAS_NO_JACKET, pictureFor } from '../views.js';
 import { resolveVariant } from '../variants.js';
 import { PEOPLE, loadPerson, fitFor, hasBack } from '../people.js';
@@ -139,6 +139,8 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
       setMode(unveil ? 'unveil' : turn ? 'turn' : 'fade');
       setUnder(unveil || turn ? prev : null);
       if (turn) setTimeout(() => setUnder((u) => (u === prev ? null : u)), TURN_MS + 50);
+      // then, while the visitor looks, prepare what the next click most likely shows
+      prepareNext();
       setFront(next);
       setTailoring((t) => (t ? 'out' : false)); // the veil fades away while the new jacket is unveiled
       setTimeout(() => setTailoring((t) => (t === 'out' ? false : t)), 550);
@@ -149,6 +151,43 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
       alive = false;
     };
   }, [pic.key, fabric, trousers, tie, shirt, person]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /*
+   * Background preparation: a picture takes a few tenths of a second to prepare the first time (longer on a
+   * phone), so the other side, the jacket on / off, and (from behind) the other vents are prepared while the
+   * visitor looks, one at a time, after the turn has played. A newer choice drops the older list.
+   */
+  const nextRun = useRef(0);
+  const prepareNext = () => {
+    const run = ++nextRun.current;
+    const other = shownSide === 'front' ? 'back' : 'front';
+    const list = [];
+    if (backOk) list.push([pictureFor(config, variant.key, other, jacketOn), other]);
+    if (HAS_NO_JACKET) list.push([pictureFor(config, variant.key, shownSide, !jacketOn), shownSide]);
+    if (jacketOn && (shownSide === 'back' || focus === 'jacket')) { // (the vents are chosen on the Jacket step)
+      for (const v of ['none', 'centre', 'side']) {
+        if (v !== config.vent) list.push([pictureFor({ ...config, vent: v }, variant.key, 'back', true), 'back']);
+      }
+    }
+    const idle = (f) => (window.requestIdleCallback ? window.requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 200));
+    const step = (k) => {
+      if (k >= list.length || run !== nextRun.current) return;
+      idle(() => {
+        if (run !== nextRun.current) return;
+        const [p, side] = list[k];
+        Promise.all([p.load(), loadPerson(person, side)])
+          .then(([d]) => { if (shirt && shirt.color && run === nextRun.current) warmShirt(d); })
+          .catch(() => {})
+          .then(() => setTimeout(() => step(k + 1), 60));
+      });
+    };
+    setTimeout(() => step(0), TURN_MS + 100);
+  };
+
+  // a step that brings its own likely clicks (the vents on the Jacket step) prepares them too
+  useEffect(() => {
+    if (painted.current) prepareNext();
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -------------------------------------------------------------- zoom state */
   const viewport = useRef(null);

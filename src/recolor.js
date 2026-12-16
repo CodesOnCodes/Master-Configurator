@@ -49,6 +49,17 @@ for (let i = 0; i <= LUT_N; i++) {
 const toSrgb = (lin) => TO_SRGB[lin <= 0 ? 0 : lin >= 1 ? LUT_N : (lin * LUT_N + 0.5) | 0];
 
 const cache = new Map();
+// Prepared pictures kept in memory, the most recently used first out of reach of trimming: each is about 20 MB,
+// and a phone that kept every picture it had shown slowed down. A picture let go is prepared again if needed.
+const CACHE_MAX = 8;
+function remember(id, make) {
+  let v = cache.get(id);
+  if (v) cache.delete(id); // (moved to the newest end)
+  else v = make();
+  cache.set(id, v);
+  while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+  return v;
+}
 const loadImg = (src) =>
   new Promise((res, rej) => {
     const i = new Image();
@@ -360,14 +371,48 @@ function outlineToCloth(img, mask, parts) {
 }
 const finish = ({ w, h, img, mask, parts, restored, set }) => {
   const shade = shadeMap(img, mask);
-  return { w, h, img, mask, shade, parts, restored, set, soft: blur(shade, w, h, 16) };
+  return { w, h, img, mask, shade, parts, restored, set, soft: null };
 };
+
+/**
+ * A heavily blurred copy of the shading (how the cloth folds, broadly), which shifts stripes and checks across
+ * folds (DRAPE). Only patterned cloths need it, so it is made on first use, and on a grid four times coarser
+ * (the blur is wide: nothing is lost), then spread back smoothly to every pixel.
+ */
+const SOFT_STEP = 4;
+function softOf(data) {
+  if (data.soft) return data.soft;
+  const { w, h, shade } = data;
+  const sw = Math.ceil(w / SOFT_STEP), sh = Math.ceil(h / SOFT_STEP);
+  const small = new Float32Array(sw * sh), cnt = new Float32Array(sw * sh);
+  for (let y = 0; y < h; y++) {
+    const r = ((y / SOFT_STEP) | 0) * sw;
+    for (let x = 0; x < w; x++) {
+      const q = r + ((x / SOFT_STEP) | 0);
+      small[q] += shade[y * w + x] || 1;
+      cnt[q]++;
+    }
+  }
+  for (let q = 0; q < small.length; q++) small[q] /= cnt[q];
+  const b = blur(small, sw, sh, 16 / SOFT_STEP);
+  const soft = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const fy = Math.min(sh - 1, Math.max(0, (y + 0.5) / SOFT_STEP - 0.5)), y0 = fy | 0, y1 = Math.min(sh - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(sw - 1, Math.max(0, (x + 0.5) / SOFT_STEP - 0.5)), x0 = fx | 0, x1 = Math.min(sw - 1, x0 + 1), tx = fx - x0;
+      const top = b[y0 * sw + x0] + (b[y0 * sw + x1] - b[y0 * sw + x0]) * tx;
+      const bot = b[y1 * sw + x0] + (b[y1 * sw + x1] - b[y1 * sw + x0]) * tx;
+      soft[y * w + x] = top + (bot - top) * ty;
+    }
+  }
+  data.soft = soft;
+  return soft;
+}
 
 /** Load a variant's picture and mask. In the 'ghost' set the mask's G channel is the lining, painted like the tie. */
 export function loadVariant(key, set = 'suits') {
   const id = `${set}/${key}`;
-  if (!cache.has(id)) cache.set(id, raw(set, key).then(finish));
-  return cache.get(id);
+  return remember(id, () => raw(set, key).then(finish));
 }
 
 // how many of the (2r+1) square's pixels are set, per pixel, for a 0/1 map (summed-area table)
@@ -397,21 +442,25 @@ function lightMap(d, m, n) {
   return L;
 }
 
-// max over a (2r+1) square, for a 0/1 map
+// max over a (2r+1) square, for a 0/1 map (rows, then columns, each in one pass: the distance to the last set
+// pixel behind and the next one ahead)
 function grow(src, w, h, r) {
   const a = new Uint8Array(w * h), b = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     const o = y * w;
-    for (let x = 0; x < w; x++) {
-      if (!src[o + x]) continue;
-      for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) a[o + k] = 1;
-    }
+    let last = -1e9;
+    for (let x = 0; x < w; x++) { if (src[o + x]) last = x; if (x - last <= r) a[o + x] = 1; }
+    last = 1e9;
+    for (let x = w - 1; x >= 0; x--) { if (src[o + x]) last = x; if (last - x <= r) a[o + x] = 1; }
   }
-  for (let x = 0; x < w; x++) {
-    for (let y = 0; y < h; y++) {
-      if (!a[y * w + x]) continue;
-      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) b[k * w + x] = 1;
-    }
+  // (columns walked row by row, with the last set row per column, so memory is read in order)
+  const last = new Int32Array(w).fill(-1e9);
+  for (let y = 0, o = 0; y < h; y++, o += w) {
+    for (let x = 0; x < w; x++) { if (a[o + x]) last[x] = y; if (y - last[x] <= r) b[o + x] = 1; }
+  }
+  last.fill(1e9);
+  for (let y = h - 1, o = (h - 1) * w; y >= 0; y--, o -= w) {
+    for (let x = 0; x < w; x++) { if (a[o + x]) last[x] = y; if (last[x] - y <= r) b[o + x] = 1; }
   }
   return b;
 }
@@ -423,9 +472,9 @@ function grow(src, w, h, r) {
  */
 export function loadDressed(base, legsKey, beltBottom) {
   const id = `${base.set}/${base.key}+${legsKey}`;
-  if (!cache.has(id)) {
-    cache.set(
-      id,
+  return remember(
+    id,
+    () =>
       Promise.all([raw(base.set, base.key), raw('views', legsKey)]).then(([J, T]) => {
         const { w, h } = J;
         const n = w * h;
@@ -456,9 +505,7 @@ export function loadDressed(base, legsKey, beltBottom) {
         }
         return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set });
       }),
-    );
-  }
-  return cache.get(id);
+  );
 }
 
 /**
@@ -471,6 +518,11 @@ export function loadDressed(base, legsKey, beltBottom) {
 const SHIRT_TOP = 0.11, SHIRT_BOTTOM = 0.64; // eyes above, hands and trousers below (fractions of the height)
 const CUFF_TOP = 0.48, CUFF_BOTTOM = 0.56; // the cuffs' band: below the buckle, above the hands (and the backdrop
 // seen between a hand and the leg, which is lit as white as a cuff)
+/** Prepare the shirt's map of a picture ahead of time (it is kept with the picture). */
+export function warmShirt(data) {
+  shirtMap(data);
+}
+
 function shirtMap(data) {
   if (data.shirtMap) return data.shirtMap;
   const { w, h, img, mask, restored } = data;
@@ -786,7 +838,7 @@ let TIE_W = 1024;
  * `shirt` (optional, an option value from SHIRTS) colours the shirt; `color: null` keeps the photo's white.
  */
 export function paint(canvas, data, fabric, tie, trousers = fabric, person = null, fit = null, shirt = null) {
-  const { w, h, img, mask, shade, soft, parts } = data;
+  const { w, h, img, mask, shade, parts } = data;
   TIE_W = w;
   canvas.width = w;
   canvas.height = h;
@@ -856,6 +908,7 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
   noise();
   const fabJ = fabric.color ? fabricModel(fabric) : null;
   const fabT = trousers === fabric ? fabJ : trousers.color ? fabricModel(trousers) : null;
+  const soft = (fabJ && fabJ.pattern) || (fabT && fabT.pattern) ? softOf(data) : null; // only stripes and checks drape
   const two = fabT !== fabJ;
   const tl = tie.color ? lin3(tie.color) : null;
   const silk = data.set !== 'ghost'; // a tie (in the garment view G is the lining, painted flat)

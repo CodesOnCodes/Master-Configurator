@@ -1,0 +1,7 @@
+frames/
+*.mp4
+*.wav
+*.png
+times.json
+list.txt
+dur.txt

@@ -136,6 +136,9 @@ builds the images with AI.
 
 ## Commands
 - `npm install`, then `npm run dev` (http://localhost:5173)
+- `tools/ad/make.sh`: the advert video (`tools/ad/ad.mp4`, not committed): the real configurator filmed by a script
+  (`ad.cjs`: title cards, captions, a gold cursor), page clock slowed 5x while filming for smooth motion, and a
+  synthesised piano-and-strings score (`music.py`). Change the scenes or captions in `ad.cjs`.
 - `npm run build` for the website, `npm run build:single` (`vite build --mode single`) for one self-contained HTML file.
 
 ## Code map

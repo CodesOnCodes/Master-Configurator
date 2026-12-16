@@ -100,18 +100,36 @@ Edit this image. It shows a man seen from directly BEHIND, standing in a white d
 ```
 
 ## 9–13. model_back_people__model_b … model_f (the other models)
-**Parent image:** `model_back__master.png`. If your AI tool accepts a second image, also attach that model's **front** picture
-(`model_b.png` etc., the one already on the site) as the reference for his hair and skin.
+**Parent image:** `model_back__master.png`. If your AI tool accepts a second image, ALSO attach that model's **front**
+picture (`model_b.png` etc.) as the reference for his hair and skin.
 
-Make one image per model. Fill in **[DESCRIPTION]** with the same description you used for his front picture. If you
-attach the front picture, write "the man in the second image" instead.
+Make one image per model, in a new chat each time, and **save it under its name** (the site pairs each back with its
+front by the name).
+
+A first attempt (December 2026) came back with the same full, wavy dark hair on all five and hands that hardly
+changed colour. So each prompt below describes that model's hair and skin, and asks twice for the hands.
+
+| File | Chip | His look (from his front picture) |
+|---|---|---|
+| `model_back_people__model_b.png` | Model 2 | light-brown skin; short black hair, a little wavy on top, short at the sides and back |
+| `model_back_people__model_c.png` | Model 3 | medium-brown skin; short straight black hair, short at the sides and back |
+| `model_back_people__model_d.png` | Model 4 | fair skin; medium-brown hair, combed back on top, short at the sides and back |
+| `model_back_people__model_e.png` | Model 5 | olive, light-brown skin; short dark hair, short at the sides; a full short beard (its edge shows at the jaw from behind) |
+| `model_back_people__model_f.png` | Model 6 | fair skin, East Asian; short straight black hair, short at the sides and back |
+
+Paste the prompt with **[LOOK]** replaced by the third column:
 
 ```
-Edit this image. It shows a man seen from directly BEHIND, standing in a grey suit jacket and matching grey trousers with black shoes, full-length back view, on a pure white background. CHANGE ONLY THIS: replace the back of his head, his hair, ears, the back of his neck and the skin of his hands with those of [DESCRIPTION], seen from behind. Same hair colour, length and texture as that man; hair kept short, above the shirt collar. The head is the same size and in exactly the same place. His hands hang in exactly the same position with the same finger pose; only their skin changes. Keep EVERYTHING else exactly as in the attached image, pixel for pixel: the grey jacket, trousers and hem, the white shirt collar and cuffs, the black shoes, the pose, the lighting, shadows, the pure white background, and the exact frame size and position of the man. Do not add text, labels, accessories or extra objects. Change nothing except what is described above.
+Edit this image. It shows a man seen from directly BEHIND, standing in a grey suit jacket and matching grey trousers with black shoes, full-length back view, on a pure white background. CHANGE ONLY THIS: make him a different man, seen from behind: [LOOK]. Change three things to match: (1) the back of his head and his hair: colour, length and style as described, neat and short, the hair ending above the shirt collar, no extra volume; (2) the skin of his ears and the back of his neck; (3) the skin of BOTH HANDS, which must clearly change to the same skin tone as his neck, so the hands match the new man and not the old one. The head is the same size and in exactly the same place. His hands keep exactly the same position, shape and finger pose; only their skin colour changes. Keep EVERYTHING else exactly as in the attached image, pixel for pixel: the grey jacket, trousers and hem, the white shirt collar and cuffs, the black shoes, the pose, the lighting, shadows, the pure white background, and the exact frame size and position of the man. Do not add text, labels, accessories or extra objects. Change nothing except what is described above.
 ```
 
-Check: the hair matches his front picture (a customer will flip between the two), the skin of the neck and hands
-matches his face, and the suit, collar and shoes are unchanged.
+If you attached his front picture as a second image, add at the end: `The man is the man in the second image: same
+hair and same skin tone.`
+
+Check before keeping an image:
+- Put it beside his front picture: same hair colour and length, same skin tone on the neck and the hands.
+- The hands really changed: for Model 4 and Model 6 they must be fair, clearly lighter than in the master.
+- The suit, collar and shoes are unchanged, and he is in the same place.
 
 ---
 

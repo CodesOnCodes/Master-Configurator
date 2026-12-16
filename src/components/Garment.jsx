@@ -25,6 +25,36 @@ function crops(geo) {
   return { jacket: rect(geo.jacket), trousers: rect(geo.trousers) };
 }
 const LOUPE = 190; // css px
+const TABS = [
+  { id: 'cloth', label: 'Cloth' },
+  { id: 'trousers', label: 'Trousers' },
+  { id: 'lining', label: 'Lining' },
+];
+// the cloths in their collections, in the order of FABRICS
+const groups = FABRICS.reduce((out, f) => {
+  const name = f.group || 'Cloths';
+  let g = out.find((x) => x.name === name);
+  if (!g) out.push((g = { name, items: [] }));
+  g.items.push(f);
+  return out;
+}, []);
+
+/** One flat cloth swatch: a radio button, the name shown on hover and in the tab above. */
+function Swatch({ item, on, onPick, label, same }) {
+  const name = label ?? item.label;
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      aria-label={name}
+      title={name}
+      className={`swatch ${on ? 'on' : ''} ${same ? 'same' : ''}`}
+      style={{ background: swatchBackground(item) }}
+      onClick={onPick}
+    />
+  );
+}
 const MAG = 2.6;
 
 
@@ -70,6 +100,7 @@ export default function Garment({ config, onChange, onClose }) {
   const rack = useRef(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });
   const [open, setOpen] = useState(null); // which detail card is open
+  const [tab, setTab] = useState('cloth'); // which choice the bar shows
   const [closing, setClosing] = useState(false);
   const closeBtn = useRef(null);
 
@@ -296,79 +327,89 @@ export default function Garment({ config, onChange, onClose }) {
         </p>
       </div>
 
-      <footer className="garment-rails">
-        <div className="rail">
-          <span className="rail-label">
-            {split ? 'Jacket' : 'Cloth'} <em>{fabric.label}</em>
-          </span>
-          <div className="rail-items" role="radiogroup" aria-label="Cloth">
-            {FABRICS.map((f) => (
+      <footer className="garment-bar">
+        <div className="gbar-tabs" role="tablist" aria-label="Choose">
+          {TABS.map((t) => {
+            const pick = t.id === 'cloth' ? fabric : t.id === 'trousers' ? (split ? trousers : null) : lining;
+            return (
               <button
-                key={f.id}
+                key={t.id}
                 type="button"
-                role="radio"
-                aria-checked={config.fabric === f.id}
-                aria-label={f.label}
-                title={f.label}
-                className={`rail-chip ${config.fabric === f.id ? 'on' : ''}`}
-                style={{ background: swatchBackground(f) }}
-                onClick={() => onChange('fabric', f.id)}
-              />
-            ))}
-          </div>
+                role="tab"
+                id={`gtab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls="gbar-panel"
+                className={`gbar-tab ${tab === t.id ? 'on' : ''}`}
+                onClick={() => setTab(t.id)}
+              >
+                <span className="gbar-tab-name">{t.id === 'cloth' && split ? 'Jacket' : t.label}</span>
+                <span className="gbar-tab-pick">
+                  <i style={{ background: swatchBackground(pick ?? fabric) }} aria-hidden="true" />
+                  {pick ? pick.label : 'Same cloth'}
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <div className="rail">
-          <span className="rail-label">
-            Trousers <em>{split ? trousers.label : 'Same cloth'}</em>
-          </span>
-          <div className="rail-items" role="radiogroup" aria-label="Trouser cloth">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={!split}
-              aria-label="Same as the jacket"
-              title="Same as the jacket"
-              className={`rail-chip same ${!split ? 'on' : ''}`}
-              style={{ background: swatchBackground(fabric) }}
-              onClick={() => onChange('trouserFabric', 'match')}
-            />
-            {FABRICS.filter((f) => f.id !== config.fabric).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="radio"
-                aria-checked={split && trousers.id === f.id}
-                aria-label={f.label}
-                title={f.label}
-                className={`rail-chip ${split && trousers.id === f.id ? 'on' : ''}`}
-                style={{ background: swatchBackground(f) }}
-                onClick={() => onChange('trouserFabric', f.id)}
-              />
-            ))}
-          </div>
+
+        <div className="gbar-panel" id="gbar-panel" role="tabpanel" aria-labelledby={`gtab-${tab}`} key={tab}>
+          {tab === 'cloth' && (
+            <div className="gbar-swatches" role="radiogroup" aria-label="Cloth">
+              {groups.map((g) => (
+                <div className="gbar-group" key={g.name}>
+                  <span className="gbar-group-name">{g.name}</span>
+                  <div className="gbar-row">
+                    {g.items.map((f) => (
+                      <Swatch key={f.id} item={f} on={config.fabric === f.id} onPick={() => onChange('fabric', f.id)} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {tab === 'trousers' && (
+            <div className="gbar-swatches" role="radiogroup" aria-label="Trouser cloth">
+              <div className="gbar-group">
+                <span className="gbar-group-name">Matching</span>
+                <div className="gbar-row">
+                  <Swatch item={fabric} label="Same as the jacket" same on={!split} onPick={() => onChange('trouserFabric', 'match')} />
+                </div>
+              </div>
+              {groups.map((g) => (
+                <div className="gbar-group" key={g.name}>
+                  <span className="gbar-group-name">{g.name}</span>
+                  <div className="gbar-row">
+                    {g.items
+                      .filter((f) => f.id !== config.fabric)
+                      .map((f) => (
+                        <Swatch
+                          key={f.id}
+                          item={f}
+                          on={split && trousers.id === f.id}
+                          onPick={() => onChange('trouserFabric', f.id)}
+                        />
+                      ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {tab === 'lining' && (
+            <div className="gbar-swatches" role="radiogroup" aria-label="Lining">
+              <div className="gbar-group">
+                <span className="gbar-group-name">Silk linings</span>
+                <div className="gbar-row">
+                  {LININGS.map((l) => (
+                    <Swatch key={l.id} item={l} on={config.lining === l.id} onPick={() => onChange('lining', l.id)} />
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-        <div className="rail">
-          <span className="rail-label">
-            Lining <em>{lining.label}</em>
-          </span>
-          <div className="rail-items" role="radiogroup" aria-label="Lining">
-            {LININGS.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                role="radio"
-                aria-checked={config.lining === l.id}
-                aria-label={l.label}
-                title={l.label}
-                className={`rail-chip silk ${config.lining === l.id ? 'on' : ''}`}
-                style={{ background: swatchBackground(l) }}
-                onClick={() => onChange('lining', l.id)}
-              />
-            ))}
-          </div>
-        </div>
-        <div className="rail rail-total">
-          <span className="rail-label">Your commission</span>
+
+        <div className="gbar-total">
+          <span>Your commission</span>
           <strong>{formatPrice(total)}</strong>
         </div>
       </footer>

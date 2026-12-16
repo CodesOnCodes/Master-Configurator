@@ -43,6 +43,9 @@ builds the images with AI.
 - "The garment" view (`src/components/Garment.jsx`) shows the same jackets as ghost-mannequin product photos, jacket and
   trousers floating apart, with a loupe, detail points and live cloth + lining choices. Same recolouring; there the mask's
   G channel is the inside lining (painted the way the tie is), and buttons are tonal, as on the model.
+  Its choices sit in one bar under the picture (owner's request: simpler, less crowded): tabs Cloth (Jacket when the
+  trousers differ) | Trousers | Lining, each showing its current pick; only the open tab's flat swatches show, by
+  collection; the price on the right. On phones the bar stacks and the swatches wrap.
 
 ## Views: Front / Back and Jacket on / off
 - Pictures in `src/assets/views/` (webp + mask + parts, 1024x1536, all lined up with the front jacket master), made by

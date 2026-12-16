@@ -93,6 +93,7 @@ export default function Garment({ config, onChange, onClose }) {
   const trousers = trouserCloth(config);
   const split = twoCloths(config);
   const lining = findValue('lining', config.lining);
+  const button = findValue('buttonFinish', config.buttonFinish);
   const label = (k) => findValue(k, config[k])?.label ?? '';
   const { total } = priceBreakdown(config);
 
@@ -128,7 +129,7 @@ export default function Garment({ config, onChange, onClose }) {
       const canvasOf = {};
       want.forEach(([id], i) => {
         if (!sources.current[id]) sources.current[id] = document.createElement('canvas');
-        paint(sources.current[id], all[i], fabric, lining, trousers);
+        paint(sources.current[id], all[i], fabric, lining, trousers, null, null, null, button);
         const m = measure(all[i]);
         for (const piece of PIECES) {
           if (id === 'both' || id === piece) {
@@ -160,7 +161,7 @@ export default function Garment({ config, onChange, onClose }) {
     return () => {
       alive = false;
     };
-  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', fabric, trousers, lining]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', fabric, trousers, lining, button]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dialog behaviour: Escape closes, page behind does not scroll, focus starts on the close button.
   const close = () => {
@@ -279,7 +280,7 @@ export default function Garment({ config, onChange, onClose }) {
           x: geo.jacket.cx + 0.1 * (geo.jacket.r - geo.jacket.l),
           y: geo.jacket.t + 0.56 * (geo.jacket.b - geo.jacket.t),
           title: label('style'),
-          body: label('buttons'),
+          body: `${label('buttons')} · ${config.buttonFinish === 'match' ? 'matching buttons' : `${label('buttonFinish').toLowerCase()} buttons`}`,
         },
         geo.lining && {
           id: 'lining',

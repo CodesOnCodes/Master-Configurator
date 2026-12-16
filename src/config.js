@@ -127,6 +127,23 @@ export const OPTIONS = {
       v('6', '6 buttons', { style: 'double' }),
     ],
   },
+  // The buttons' finish (horn, metal, ...): painted over the buttons found by tools/find_buttons.py. Free for
+  // now (owner to set prices). 'match' is the cloth's own colour, as before. `kind` picks how it is painted.
+  buttonFinish: {
+    label: 'Button finish',
+    type: 'color',
+    default: 'match',
+    preview: true,
+    values: [
+      v('match', 'Matching the cloth', { color: null, chip: '#6f7177' }),
+      v('horn', 'Dark horn', { color: '#3a2a21', kind: 'horn' }),
+      v('lighthorn', 'Light horn', { color: '#9b7a57', kind: 'horn' }),
+      v('black', 'Black', { color: '#1b1b1e', kind: 'plain' }),
+      v('pearl', 'Mother of pearl', { color: '#e4dfd5', kind: 'pearl' }),
+      v('gold', 'Gold', { color: '#b38d47', kind: 'metal' }),
+      v('silver', 'Silver', { color: '#a4a7ad', kind: 'metal' }),
+    ],
+  },
   lapel: {
     label: 'Lapel',
     type: 'choice',
@@ -188,7 +205,7 @@ export const OPTIONS = {
 
 export const STEPS = [
   { id: 'fabric', label: 'Fabric', options: ['fabric'], note: 'The trousers can be cut from a different cloth in the Trousers step.' },
-  { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'lapel', 'lapelWidth', 'lining', 'vent'], note: 'Vents are at the back of the jacket: choosing one turns the model round (Front / Back above the picture).' },
+  { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'buttonFinish', 'lapel', 'lapelWidth', 'lining', 'vent'], note: 'Vents are at the back of the jacket: choosing one turns the model round (Front / Back above the picture).' },
   { id: 'styling', label: 'Shirt & tie', options: ['shirt', 'tie'] },
   { id: 'trousers', label: 'Trousers', options: ['trouserFabric', 'fit', 'pleats', 'backPockets', 'cuffs', 'vest'], note: `A second cloth adds a ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, and the dearer cloth's surcharge applies (demo prices). The model shows the trousers with the jacket off; the Jacket and Back buttons above the picture show them under the jacket and from behind. The waistcoat is not drawn yet.` },
   { id: 'size', label: 'Size', options: ['jacketSize', 'jacketLength', 'waist', 'trouserLength'] },
@@ -272,7 +289,7 @@ export function buildOrderSpec(config) {
     createdAt: new Date().toISOString(),
     fabric: name('fabric'),
     trouserFabric: trouserCloth(config).label,
-    jacket: { style: name('style'), buttons: name('buttons'), lapel: name('lapel'), lapelWidth: name('lapelWidth'), lining: name('lining'), vent: name('vent') },
+    jacket: { style: name('style'), buttons: name('buttons'), buttonFinish: name('buttonFinish'), lapel: name('lapel'), lapelWidth: name('lapelWidth'), lining: name('lining'), vent: name('vent') },
     trousers: { cloth: trouserCloth(config).label, fit: name('fit'), pleats: name('pleats'), backPockets: name('backPockets'), hem: name('cuffs') },
     waistcoat: config.vest === 'yes',
     shirt: name('shirt'),

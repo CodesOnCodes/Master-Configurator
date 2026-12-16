@@ -39,7 +39,7 @@ export default function Summary({ config, onAddToCart }) {
         <dt>Jacket</dt>
         <dd>
           {spec.trousers.cloth !== spec.fabric && <>{spec.fabric}, </>}
-          {spec.jacket.style}, {spec.jacket.buttons}, {spec.jacket.lapel.toLowerCase()} lapel ({spec.jacket.lapelWidth.toLowerCase()}), {spec.jacket.lining.toLowerCase()} lining, {spec.jacket.vent.toLowerCase()}
+          {spec.jacket.style}, {spec.jacket.buttons}{config.buttonFinish !== 'match' && ` (${spec.jacket.buttonFinish.toLowerCase()})`}, {spec.jacket.lapel.toLowerCase()} lapel ({spec.jacket.lapelWidth.toLowerCase()}), {spec.jacket.lining.toLowerCase()} lining, {spec.jacket.vent.toLowerCase()}
         </dd>
         <dt>Trousers</dt>
         <dd>

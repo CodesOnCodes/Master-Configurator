@@ -22,6 +22,9 @@ import ghostLayout from './assets/ghost_report.json';
 // the garment from behind (jacket__<vent>, trousers__<fit>_<cuffs>_<backPockets>); 'views' the model's other sides.
 const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/views/*.webp', './assets/views/*.png'], { eager: true, query: '?url', import: 'default' });
 const urlFor = (set, key, ext) => urls[`./assets/${set}/${key}.${ext}`];
+// where the buttons are in each picture: [[x, y, r], ...] per key (tools/find_buttons.py)
+const buttonFiles = import.meta.glob(['./assets/suits/buttons.json', './assets/ghost/buttons.json', './assets/ghost/back/buttons.json'], { eager: true, import: 'default' });
+const buttonsFor = (set, key) => buttonFiles[`./assets/${set}/buttons.json`]?.[key] ?? null;
 
 // --- tuning knobs ---------------------------------------------------------
 const SHEEN = 0.4;        // 0 = fully matte, 1 = keep the photo's highlights as they are
@@ -287,7 +290,7 @@ function raw(set, key) {
       for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
     }
     if (!ghost) outlineToCloth(img, mask, parts);
-    return { w, h, img, mask, parts, restored, set };
+    return { w, h, img, mask, parts, restored, set, buttons: buttonsFor(set, key) };
   });
 }
 
@@ -371,9 +374,9 @@ function outlineToCloth(img, mask, parts) {
     if (clothAround(p % w, (p / w) | 0) >= 17) { m[i] = 255; parts[p] = parts[p - 1] || parts[p + 1] || parts[p - w]; }
   }
 }
-const finish = ({ w, h, img, mask, parts, restored, set }) => {
+const finish = ({ w, h, img, mask, parts, restored, set, buttons = null }) => {
   const shade = shadeMap(img, mask);
-  return { w, h, img, mask, shade, parts, restored, set, soft: null };
+  return { w, h, img, mask, shade, parts, restored, set, buttons, soft: null };
 };
 
 /**
@@ -505,7 +508,7 @@ export function loadDressed(base, legsKey, beltBottom) {
             parts[p] = 255;
           }
         }
-        return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set });
+        return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set, buttons: J.buttons });
       }),
   );
 }
@@ -839,7 +842,68 @@ let TIE_W = 1024;
  * against the master's), everywhere except on the jacket's own cloth and tie, which stay in front.
  * `shirt` (optional, an option value from SHIRTS) colours the shirt; `color: null` keeps the photo's white.
  */
-export function paint(canvas, data, fabric, tie, trousers = fabric, person = null, fit = null, shirt = null) {
+/**
+ * The buttons in their own finish: each button keeps the picture's own light on it (its rim, its highlight, the
+ * dark thread holes), measured against the button's average, and takes the finish's colour, in linear light as
+ * the cloth. Horn gets its soft streaks, metal a brighter, sharper highlight, pearl a faint play of colour.
+ * Soft at the button's edge (about a pixel). 'Matching' buttons (no colour) are left as the cloth painted them.
+ */
+function paintButtons(o, data, finish) {
+  const { w, h, img, buttons } = data;
+  if (!buttons || !finish || !finish.color) return;
+  const io = img.data;
+  const base = lin3(finish.color);
+  const kind = finish.kind || 'plain';
+  // a metal's highlight: its own colour, lifted halfway to white (gold stays warm, silver cool)
+  const top = Math.max(...base);
+  const hl = base.map((c) => 0.5 * (0.92 * c) / top + 0.5 * 0.92);
+  const lumAt = (i) => 0.2126 * TO_LIN[io[i]] + 0.7152 * TO_LIN[io[i + 1]] + 0.0722 * TO_LIN[io[i + 2]];
+  for (const [bx, by, r] of buttons) {
+    const x0 = Math.max(0, Math.floor(bx - r - 2)), x1 = Math.min(w - 1, Math.ceil(bx + r + 2));
+    const y0 = Math.max(0, Math.floor(by - r - 2)), y1 = Math.min(h - 1, Math.ceil(by + r + 2));
+    // the button's own average brightness
+    let sum = 0, n = 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const d = Math.hypot(x - bx, y - by);
+      if (d <= r - 0.5) { sum += lumAt((y * w + x) * 4); n++; }
+    }
+    const mean = Math.max(1e-4, sum / Math.max(1, n));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const d = Math.hypot(x - bx, y - by);
+        const a = Math.min(1, Math.max(0, r + 0.6 - d));
+        if (a <= 0) continue;
+        const i = (y * w + x) * 4;
+        const rel = lumAt(i) / mean; // 1 = the button's average light
+        let s = Math.min(2.4, Math.max(0.3, Math.pow(rel, 0.6)));
+        let c0 = base[0], c1 = base[1], c2 = base[2];
+        if (kind === 'horn') {
+          // soft, slightly wavy streaks across the button
+          const t = Math.sin((x - bx) * 0.9 + (y - by) * 0.35 + Math.sin((y - by) * 0.8) * 1.6);
+          const k = 1 + 0.22 * t;
+          c0 *= k; c1 *= k; c2 *= k;
+        } else if (kind === 'pearl') {
+          const ang = Math.atan2(y - by, x - bx) + d * 0.5;
+          c0 *= 1 + 0.04 * Math.sin(ang); c1 *= 1 + 0.04 * Math.sin(ang + 2.1); c2 *= 1 + 0.05 * Math.sin(ang + 4.2);
+          s = 0.75 + 0.25 * s; // pearl is pale and soft: its shading is gentle
+        } else if (kind === 'metal') {
+          s = Math.pow(s, 1.5); // more contrast, darker hollows
+        }
+        let v0 = c0 * s, v1 = c1 * s, v2 = c2 * s;
+        if (kind === 'metal' && rel > 1.15) {
+          // a polished highlight
+          const g = Math.min(1, (rel - 1.15) * 0.9);
+          v0 += (hl[0] - v0) * g; v1 += (hl[1] - v1) * g; v2 += (hl[2] - v2) * g;
+        }
+        o[i] += (toSrgb(v0) - o[i]) * a;
+        o[i + 1] += (toSrgb(v1) - o[i + 1]) * a;
+        o[i + 2] += (toSrgb(v2) - o[i + 2]) * a;
+      }
+    }
+  }
+}
+
+export function paint(canvas, data, fabric, tie, trousers = fabric, person = null, fit = null, shirt = null, button = null) {
   const { w, h, img, mask, shade, parts } = data;
   TIE_W = w;
   canvas.width = w;
@@ -971,5 +1035,6 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
       for (let c = 0; c < 3; c++) o[i + c] += (toSrgb(sc[c] * l) - o[i + c]) * z;
     }
   }
+  paintButtons(o, data, button);
   canvas.getContext('2d').putImageData(out, 0, 0);
 }

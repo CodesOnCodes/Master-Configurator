@@ -117,6 +117,18 @@ builds the images with AI.
   body / hand and leg become see-through, keeping only their shadow; the shoes (leather and its shine) stay.
   Gap pieces stay below 25% of the height and never touch the tie (it took half a white shirt for backdrop).
 
+## Button finish (in the browser, `src/recolor.js` `paintButtons`)
+- `buttonFinish` option (`src/config.js`, Jacket step, in the order spec): Matching the cloth (default, the photo's tonal
+  buttons), Dark horn, Light horn, Black, Mother of pearl, Gold, Silver. Free until the owner sets prices.
+- Where the buttons are: `buttons.json` beside the pictures (`src/assets/suits/`, `src/assets/ghost/`,
+  `src/assets/ghost/back/`; `{key: [[x, y, r], ...]}`; new files, pictures and masks unchanged), made by
+  `tools/find_buttons.py` (`npm run buttons`, `--sheet <dir>` writes contact sheets to check by eye): per-layout
+  positions plus a local search for a dark disc; from behind, the four-button sleeve stacks and the trousers' back
+  pocket buttons. Run it again after a picture changes.
+- Painted as the finish colour times the button's own shading (horn streaks, pearl's play of colour, a metal highlight).
+- Not painted: the on-model back and no-jacket view pictures (no list for them), the on-model sleeve buttons (the
+  detector found only the cuff corner there) and the garment front's edge-on sleeve buttons.
+
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.
   style = single | double; buttons = 1,2,3 (single) / 4,6 (double); lapel = notch | peak; width = slim | standard | wide.

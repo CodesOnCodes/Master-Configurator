@@ -1,0 +1,227 @@
+"""Find the buttons in the pictures, so the page can paint them in their own finish (horn, gold, ...).
+
+The pictures and masks are not changed: the buttons stay part of the cloth mask (so "Matching" buttons are
+painted with the cloth, as before). This tool only writes where each button is, as circles, into a new file
+beside the pictures:
+  src/assets/suits/buttons.json        on the model, front: the jacket's front buttons
+  src/assets/ghost/buttons.json        the garment, front: the jacket's front buttons
+  src/assets/ghost/back/buttons.json   the garment from behind: the 4 buttons on each sleeve, the back pockets'
+Each file: { "<picture key>": [[x, y, r], ...] } in the picture's own pixels.
+
+How: every picture of a set is lined up with its master, so each layout's buttons sit in nearly the same place.
+For each expected button the tool searches a small window around that place for the spot that is most like a
+button: a filled disc darker than the ring of cloth around it (lines and edges score low, as they do not fill
+the disc evenly). The radius is where the disc's darkness falls to half. On the model the front sleeve buttons
+cannot be seen; in the garment's front view they are edge-on, a pixel or two wide, and are left alone.
+
+Usage:  npm run buttons            (all sets)      --sheet <dir>   also write contact sheets to check by eye
+Needs Python 3, numpy, scipy, Pillow.
+"""
+import sys, json, argparse, pathlib
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage as ndi
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ASSETS = ROOT / "src" / "assets"
+
+# where each layout's front buttons sit in the master's frame (x, y)
+SUITS_LAYOUT = {
+    ("single", 1): [(515, 556)],
+    ("single", 2): [(513, 555), (502, 648)],
+    ("single", 3): [(515, 489), (517, 570), (517, 650)],
+    ("double", 4): [(460, 532), (563, 532), (460, 618), (563, 618)],
+    ("double", 6): [(437, 451), (588, 451), (460, 532), (563, 532), (460, 618), (563, 618)],
+}
+
+
+# the same in the garment view's frame (1600x900, lined up with its master)
+GHOST_LAYOUT = {
+    ("single", 1): [(478, 500)],
+    ("single", 2): [(480, 497), (467, 614)],
+    ("single", 3): [(481, 416), (481, 512), (481, 611)],
+    ("double", 4): [(417, 468), (543, 468), (414, 580), (542, 580)],
+    ("double", 6): [(396, 374), (564, 376), (420, 474), (544, 475), (417, 581), (542, 581)],
+}
+
+
+def disk(r):
+    y, x = np.ogrid[-r:r + 1, -r:r + 1]
+    return (x * x + y * y <= r * r).astype(np.float32)
+
+
+def ring(r0, r1):
+    y, x = np.ogrid[-r1:r1 + 1, -r1:r1 + 1]
+    d = x * x + y * y
+    return ((d <= r1 * r1) & (d > r0 * r0)).astype(np.float32)
+
+
+def score_map(lum, r):
+    """How button-like each pixel's neighbourhood is: the ring's brightness minus the disc's, less the disc's
+    unevenness (the ring's darkest pixels, a lapel's edge line, are raised to the local cloth level first)."""
+    ki, ko = disk(r), ring(r + 2, r + 6)
+    ki /= ki.sum()
+    ko /= ko.sum()
+    inner = ndi.convolve(lum, ki, mode="nearest")
+    outer = ndi.convolve(np.minimum(lum, ndi.median_filter(lum, 25) + 5), ko, mode="nearest")
+    sq = ndi.convolve(lum * lum, ki, mode="nearest")
+    sd = np.sqrt(np.maximum(sq - inner * inner, 0))
+    return (outer - inner) - 0.5 * sd
+
+
+def radius(lum, y, x, rmin, rmax, span=16):
+    yy, xx = np.mgrid[-span:span + 1, -span:span + 1]
+    d = np.sqrt(yy * yy + xx * xx)
+    p = lum[y - span:y + span + 1, x - span:x + span + 1]
+    bgv = np.median(p[d > span - 3])
+    c = p[d <= 1.5].mean()
+    half = (bgv + c) / 2
+    for k in range(1, span - 1):
+        if p[(d > k - 0.5) & (d <= k + 0.5)].mean() > half:
+            return float(np.clip(k + 0.5, rmin, rmax)), float(bgv - c)
+    return float(rmax), float(bgv - c)
+
+
+def picture(path):
+    a = np.asarray(Image.open(path).convert("RGBA")).astype(np.float32)
+    lum = a[..., :3].mean(2)
+    lum[a[..., 3] < 128] = 255  # background counts as light
+    return a, lum
+
+
+def best_near(s, x0, y0, dx, up, down):
+    win = s[y0 - up:y0 + down + 1, x0 - dx:x0 + dx + 1]
+    j = np.unravel_index(np.argmax(win), win.shape)
+    return int(x0 - dx + j[1]), int(y0 - up + j[0]), float(win[j])
+
+
+def peaks(s, region, n, mind):
+    s = np.where(region, s, -99)
+    mx = ndi.maximum_filter(s, size=2 * mind + 1)
+    ys, xs = np.where((s == mx) & (s > 6))
+    out = []
+    for v, y, x in sorted(zip(s[ys, xs], ys, xs), reverse=True):
+        if all((y - q[1]) ** 2 + (x - q[0]) ** 2 > mind * mind for q in out):
+            out.append((int(x), int(y), float(v)))
+        if len(out) >= n:
+            break
+    return out
+
+
+def suits():
+    found = {}
+    for p in sorted((ASSETS / "suits").glob("*_*_*_*.webp")):
+        key = p.stem
+        style, n = key.split("_")[0], int(key.split("_")[1])
+        _, lum = picture(p)
+        s = score_map(lum, 7)
+        out = []
+        for x0, y0 in SUITS_LAYOUT[(style, n)]:
+            # the double-breasted jacket's upper inner button sits just under the lapel's point: never above it
+            up = 4 if (style == "double" and y0 == 532 and x0 < 500) else 14
+            x, y, v = best_near(s, x0, y0, 14, up, 14)
+            r, depth = radius(lum, y, x, 7.5, 12)
+            out.append([x, y, round(r, 1)])
+        found[key] = out
+    return found
+
+
+def ghost_front():
+    """The garment's front: as on the model, each layout's buttons searched for near their place."""
+    found = {}
+    for p in sorted((ASSETS / "ghost").glob("*_*_*_*.webp")):
+        key = p.stem
+        style, n = key.split("_")[0], int(key.split("_")[1])
+        _, lum = picture(p)
+        s = score_map(lum, 7)
+        out = []
+        for x0, y0 in GHOST_LAYOUT[(style, n)]:
+            x, y, v = best_near(s, x0, y0, 16, 16, 16)
+            r, _ = radius(lum, y, x, 7.5, 11)
+            out.append([x, y, round(r, 1)])
+        found[key] = out
+    return found
+
+
+def ghost_back():
+    """From behind: 4 buttons on each sleeve (a stack, low on the cuff near its outer edge), one on each back pocket.
+    Searched only well inside the garment (its outline against the backdrop would look like a dark spot)."""
+    found = {}
+    for p in sorted((ASSETS / "ghost" / "back").glob("*.webp")):
+        key = p.stem
+        a, lum = picture(p)
+        h, w = lum.shape
+        inside = ndi.binary_erosion(a[..., 3] > 128, iterations=7)
+        ys, xs = np.where(a[..., 3] > 128)
+        l, r_, t, b = xs.min(), xs.max(), ys.min(), ys.max()
+        gw, gh = r_ - l, b - t
+        yy, xx = np.mgrid[0:h, 0:w]
+        out = []
+        if key.startswith("jacket__"):
+            # the 4 sleeve buttons touch one another, so they are found as a stack: the place where four discs,
+            # one above the other, are all darker than the cloth around them (the weakest of the four counts)
+            dark = ndi.convolve(ndi.median_filter(lum, 31) - lum, disk(4) / disk(4).sum(), mode="nearest")
+            for near in (xx < l + 0.12 * gw, xx > r_ - 0.12 * gw):
+                region = inside & near & (yy > t + 0.72 * gh) & (yy < t + 0.95 * gh)
+                best = None
+                for step in range(12, 17):
+                    stack = np.min([np.roll(dark, -k * step, axis=0) for k in range(4)], axis=0)
+                    stack = np.where(region, stack, -99)
+                    j = np.unravel_index(np.argmax(stack), stack.shape)
+                    if best is None or stack[j] > best[0]:
+                        best = (float(stack[j]), int(j[0]), int(j[1]), step)
+                v, y, x, step = best
+                for k in range(4):
+                    out.append([x, y + k * step, round(step / 2 - 1.5, 1)])
+        else:
+            s = score_map(lum, 5)
+            region = inside & (xx > l + 0.12 * gw) & (xx < r_ - 0.12 * gw) & (yy > t + 0.05 * gh) & (yy < t + 0.2 * gh)
+            for half in (xx < (l + r_) / 2, xx >= (l + r_) / 2):
+                for x, y, v in peaks(s, region & half, 1, 40):
+                    rr, _ = radius(lum, y, x, 4.5, 8, span=12)
+                    out.append([x, y, round(rr, 1)])
+        found[key] = sorted(out, key=lambda q: (q[0], q[1]))
+    return found
+
+
+def sheet(folder, found, out, box):
+    tiles = []
+    for key, bs in found.items():
+        im = Image.open(folder / f"{key}.webp").convert("RGBA")
+        bg = Image.new("RGB", im.size, "white")
+        bg.paste(im, mask=im.split()[3])
+        d = ImageDraw.Draw(bg)
+        for x, y, r in bs:
+            d.ellipse((x - r, y - r, x + r, y + r), outline=(0, 220, 0), width=1)
+        t = bg.crop(box(key, bs))
+        ImageDraw.Draw(t).text((3, 3), key, fill=(255, 0, 0))
+        tiles.append(t)
+    tw, th = tiles[0].size
+    cols = 6
+    s = Image.new("RGB", (cols * tw, -(-len(tiles) // cols) * th), "white")
+    for i, t in enumerate(tiles):
+        s.paste(t.resize((tw, th)), ((i % cols) * tw, (i // cols) * th))
+    s.save(out)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sheet", default="", help="folder for contact sheets to check by eye")
+    args = ap.parse_args()
+    sets = {
+        "suits": (ASSETS / "suits", suits, lambda k, b: (410, 420, 620, 680)),
+        "ghost": (ASSETS / "ghost", ghost_front, lambda k, b: (380, 200, 680, 700)),
+        "ghost_back": (ASSETS / "ghost" / "back", ghost_back,
+                       lambda k, b: (150, 560, 800, 840) if k.startswith("jacket") else (880, 60, 1300, 330)),
+    }
+    for name, (folder, fn, box) in sets.items():
+        found = fn()
+        (folder / "buttons.json").write_text(json.dumps(found, separators=(",", ":")).replace("],\"", "],\n\""))
+        counts = {k: len(v) for k, v in found.items()}
+        print(f"{name}: {len(found)} pictures, buttons per picture: {sorted(set(counts.values()))}")
+        if args.sheet:
+            sheet(folder, found, pathlib.Path(args.sheet) / f"buttons_{name}.png", box)
+
+
+if __name__ == "__main__":
+    main()

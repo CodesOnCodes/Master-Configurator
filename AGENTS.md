@@ -119,7 +119,7 @@ builds the images with AI.
 
 ## Button finish (in the browser, `src/recolor.js` `paintButtons`)
 - `buttonFinish` option (`src/config.js`, Jacket step, in the order spec): Matching the cloth (default, the photo's tonal
-  buttons), Dark horn, Light horn, Black, Mother of pearl, Gold, Silver. Free until the owner sets prices.
+  buttons), Dark horn, Light horn, Black, Mother of pearl, Gold, Silver. Free (confirmed by the owner).
 - Where the buttons are: `buttons.json` beside the pictures (`src/assets/suits/`, `src/assets/ghost/`,
   `src/assets/ghost/back/`; `{key: [[x, y, r], ...]}`; new files, pictures and masks unchanged), made by
   `tools/find_buttons.py` (`npm run buttons`, `--sheet <dir>` writes contact sheets to check by eye): per-layout

@@ -35,7 +35,7 @@ builds the images with AI.
   jacket picture draws its collar to meet its own lapels; where both show shirt the picture's wins), and within
   4 px of its cloth its jacket-grey edge pixels (the cloth mask stops a few px inside the jacket's edge).
   The model is a viewing choice, not part of the order; names in `PEOPLE_LABELS` (`src/config.js`). The Model chips
-  get their own row under the picture, which gives up that height (`.has-people`).
+  sit at the bottom right of the picture's frame (see Layout in the code map).
 - Patterns are drawn procedurally: pinstripe / chalk stripe (a pinstripe with a wider `period`, `lineWidth`, `soft`),
   windowpane (`check`), Prince of Wales (`glen`, with an `over` overcheck colour) and `herringbone`. Lines are fine, soft, slightly broken chalk lines (`period`, `lineWidth`,
   `alpha` per fabric are optional). They shift a few pixels across folds (DRAPE, from a blurred copy of the shading), but do
@@ -59,7 +59,7 @@ builds the images with AI.
   jacket picture's legs below the jacket come from the matching no-jacket picture (`loadDressed` in `recolor.js`:
   below each column's lowest jacket pixel and the belt, outside 4 px of the jacket). The back of the jacket is the
   same for every lapel, button and style; the jacket covers the back pockets.
-- The controls sit in the toolbar above the picture. The Trousers step takes the jacket off; choosing a vent turns
+- The controls float at the top right of the picture's frame. The Trousers step takes the jacket off; choosing a vent turns
   the model to the back, back pockets to the back with the jacket off, pleats to the front with the jacket off.
   The other models from behind: one AI back image each (`model_back_people__<id>`), turned into a head-and-hands
   layer by `tools/process_back_people.py` (`npm run back-people -- "<folder>"`; needs `npm run views` first) into
@@ -134,8 +134,9 @@ builds the images with AI.
   filling the whole height of a large frame with its controls floating in the empty ivory beside the man
   (Garment top left; Front / Back, Jacket, zoom top right; cloth name bottom left; Model and view chips bottom
   right), and the options in a slim drawer on the right (`clamp(300px, 24vw, 350px)`, scrolls on its own, price
-  and Back / Next always in view). "Hide" folds the drawer into a thin tab (step, price, Options); the tab or
-  any step opens it again; remembered on the device (`mh-panel` in localStorage). The picture's viewport is as
+  and Back / Next always in view). The drawer starts hidden (owner's choice), as a thin tab (step, price,
+  Options); the tab or any step opens it, "Hide" folds it again; remembered on the device (`mh-panel` in
+  localStorage: 'open' or 'hidden'). The picture's viewport is as
   wide as the frame; the picture itself is a 2:3 box centred in it (`.zoomer`, container units), so a zoomed
   picture fills the frame (`local()` in `Preview.jsx` maps the pointer to the box).
   Phones: steps as a swipeable row under the brand, the picture sticky at the top (40% of the screen height),

@@ -77,12 +77,13 @@ export default function App({ onAddToCart }) {
   const [notices, setNotices] = useState([]);
   const [stepIdx, setStepIdx] = useState(0);
   const [showGarment, setShowGarment] = useState(false);
-  // the options drawer (large screens): hidden, the picture takes the whole width; remembered on this device
+  // the options drawer (large screens): hidden, the picture takes the whole width. It starts hidden (the owner's
+  // choice: the suit first); the Options tab or any step opens it; remembered on this device
   const [panelOpen, setPanelOpenState] = useState(() => {
     try {
-      return localStorage.getItem('mh-panel') !== 'hidden';
+      return localStorage.getItem('mh-panel') === 'open';
     } catch {
-      return true;
+      return false;
     }
   });
   const setPanelOpen = (open) => {

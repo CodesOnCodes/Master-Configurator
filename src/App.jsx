@@ -5,6 +5,7 @@ import Preview from './components/Preview.jsx';
 import Summary from './components/Summary.jsx';
 import { STEPS, defaultConfig, formatPrice, normalize, priceBreakdown } from './config.js';
 import { hasPerson } from './people.js';
+import crestUrl from './assets/brand/crest.webp';
 
 // Which part of the suit the preview frames on each step (see VIEWS in Preview.jsx).
 const STEP_FOCUS = { fabric: 'full', jacket: 'jacket', styling: 'detail', trousers: 'trousers', size: 'full', review: 'full' };
@@ -37,16 +38,9 @@ function useTween(value, ms = 700) {
   return shown;
 }
 
+// the house crest (the owner's logo, its crowned shield and laurels), in the header and the opening curtain
 function Monogram({ className }) {
-  return (
-    <svg className={className} viewBox="0 0 120 120" aria-hidden="true">
-      <circle cx="60" cy="60" r="56" />
-      <circle cx="60" cy="60" r="50" />
-      <text x="60" y="74" textAnchor="middle">
-        MH
-      </text>
-    </svg>
-  );
+  return <img className={className} src={crestUrl} alt="" aria-hidden="true" draggable="false" />;
 }
 
 /** Short opening curtain with the house monogram. Skipped when the visitor prefers less motion. */

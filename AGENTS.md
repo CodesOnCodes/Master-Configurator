@@ -156,6 +156,10 @@ builds the images with AI.
   Phones: steps as a swipeable row under the brand, the picture sticky at the top (40% of the screen height),
   the price bar fixed to the bottom of the screen (the panel has no blur or entrance animation there, as either
   would hold the fixed bar inside it); no Hide there.
+- Logo: the owner's crest (crowned shield with "Mh" and laurels) in `src/assets/brand/` (`crest.webp`, cut from the
+  owner's logo above its wordmark, whose lower edge was cut off in the file sent; `crest-64.png` the tab icon, set
+  in `src/main.jsx` so the one-file build carries it). Shown by `Monogram` in `App.jsx` (header and opening curtain)
+  beside the name set in type.
 - `src/styles.css`: the Maison Hardman look (dark and gold, colour and font variables at the top). Fonts (Cormorant Garamond, Jost)
   load from Google Fonts in `index.html`; without a connection the page falls back to Georgia/system fonts.
 

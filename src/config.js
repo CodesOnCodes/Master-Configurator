@@ -58,7 +58,7 @@ export const TIES = [
   v('gold', 'Gold', { color: '#b08d3c' }),
 ];
 
-// Shirt colours: muted, as real shirtings are. color: null keeps the photo's white shirt. Free, like the tie.
+// Shirt colours: muted, as real shirtings are. color: null keeps the photo's white shirt. Free (confirmed by the owner), like the tie.
 // Painted in the browser on the shirt the pictures show (src/recolor.js, shirtMap); the garment view has no shirt.
 export const SHIRTS = [
   v('white', 'White', { color: null, chip: '#f6f5f1' }),

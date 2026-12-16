@@ -78,7 +78,7 @@ builds the images with AI.
   `python3 -I tools/trim_hems.py` (R channel only, parts set to trousers below 80% of the height).
 
 ## Shirt colour and backdrop (in the browser, `src/recolor.js`)
-- `shirt` option (`SHIRTS` in `src/config.js`, free, Shirt & tie step, in the order spec). `shirtMap` finds the
+- `shirt` option (`SHIRTS` in `src/config.js`, free (confirmed by the owner), Shirt & tie step, in the order spec). `shirtMap` finds the
   shirt in any on-model picture: light neutral pixels that are not cloth or tie, between 11% and 64% of the
   height, grown from the bright shirt into its shading; pieces with little bright shirt (buckle) are dropped,
   and pieces nearly all pure white below the collar are backdrop. Small cuff pieces (48-56% of the height) count
@@ -144,7 +144,7 @@ peak lapels; thin pink specks at the tie edge when the tie is white/black.
 Other models: switcher, tool and prompts done (see above). 5 models are in (`model_b` to `model_f`, from the owner's
 images); the chips are called "Model 1" to "Model 6" (confirmed by the owner; no names that refer to race). The shirt
 collar's left half, see-through in some jacket pictures, is repaired in the browser (`closeSeeThrough`).
-Shirt colour (8 shirtings, free; confirm prices with the owner if any should cost extra), clean belt line and hems,
+Shirt colour (8 shirtings, free: confirmed by the owner), clean belt line and hems,
 and see-through floor shadows: done (see the Shirt colour section).
 Front / Back and Jacket on / off views: done, from the owner's 14 images (`npm run views -- "<folder>"`, see the Views
 section). The other models' backs: in, from the owner's 5 images, used as sent at the owner's request (taken in the

@@ -291,10 +291,99 @@ function raw(set, key) {
       for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
     }
     if (!ghost) outlineToCloth(img, mask, parts);
+    // (the shadow under each arm the waistcoat's mask let go of: shirt, painted as its shading by shirtMap)
+    const armpits = key.startsWith('front_vest__') || key === 'back_vest' ? new Uint8Array(img.width * img.height) : null;
+    if (key.startsWith('front_vest__')) trimArmholes(mask, armpits);
+    if (key === 'back_vest') trimArmholes(mask, armpits, 1, true); // its satin back (G)
     // in the waistcoat's pictures from behind (and in the garment view) G is the satin back: painted as a lining
     const gLining = ghost || key === 'back_vest';
-    return { w, h, img, mask, parts, restored, set, buttons: buttonsFor(set, key), gLining };
+    return { w, h, img, mask, parts, restored, set, buttons: buttonsFor(set, key), gLining, armpits };
   });
+}
+
+/**
+ * The waistcoat's pictures (front): below each armpit the cloth mask runs 4-13 px past the waistcoat's side edge,
+ * over the shirt's shadow under the arm (a bulge and loose pieces beside it), for 50-110 rows. In the grey photo
+ * it passed for shadow; in any other cloth it showed as colour spreading into the shirt. Per side, the edge (the
+ * outer end of the run through the body's centre) is followed down. The armpit runs from the first row with cloth
+ * outside the edge's own line (3+ px past it, or a piece within 25 px) to the first of 10 clean rows after it
+ * (back within about 3 px of where it left); there the cloth ends on the straight line between the rows before
+ * and after it (the edge pixel keeps its share). The shadow outside is the shirt's again, painted as its shading.
+ * From behind (`back_vest`, channel G: the satin back) the same, but the line starts at the armpit's outermost
+ * row (the satin's edge, a dark seam, turns inward below it).
+ */
+function trimArmholes(mask, freed, c = 0, apex = false) {
+  const { width: w, height: h, data: m } = mask;
+  const y0 = Math.round(h * 0.22), y1 = Math.round(h * 0.4), cx = w >> 1, REACH = 25;
+  const cloth = (p) => m[p * 4 + c] > 128;
+  for (const side of [-1, 1]) { // -1 left edge (outward = smaller x), 1 right edge
+    const E = new Int32Array(h).fill(-1), O = new Int32Array(h).fill(-1);
+    for (let y = y0; y < y1 + 160 && y < h; y++) {
+      const r = y * w;
+      if (!cloth(r + cx)) continue;
+      let e = cx;
+      while (e + side > 0 && e + side < w - 1 && cloth(r + e + side)) e += side;
+      let o = e;
+      for (let x = e + side, k = 1; k <= REACH && x > 0 && x < w - 1; x += side, k++) if (cloth(r + x)) o = x;
+      E[y] = e; O[y] = o;
+    }
+    const out = (a, b) => (b - a) * side; // how far b lies outside a
+    const bad = (y) => E[y] < 0 || O[y] !== E[y] || (E[y - 2] >= 0 && Math.abs(E[y] - E[y - 2]) >= 3);
+    // the edge's own course: a line through the last 12 steady rows (the search starts after 3 of them, once
+    // the edge runs down the body's side, not beside the tie); the armpit starts where the edge or a piece of
+    // cloth strays 3 px outside it, the bulge coming in suddenly or a pixel a row
+    const rows = [];
+    const fit = () => {
+      const n = rows.length, my = rows.reduce((t, y) => t + y, 0) / n, me = rows.reduce((t, y) => t + E[y], 0) / n;
+      let sxy = 0, sxx = 0;
+      for (const y of rows) { sxy += (y - my) * (E[y] - me); sxx += (y - my) ** 2; }
+      const k = sxx ? sxy / sxx : 0;
+      return (y) => me + k * (y - my);
+    };
+    let a = -1, t = -1; // t: the row that showed the fault
+    for (let y = y0 + 1; y < y1; y++) {
+      const steady = E[y] >= 0 && E[y - 1] >= 0 && Math.abs(E[y] - cx) > 60 && Math.abs(E[y] - E[y - 1]) <= 2 && O[y] === E[y];
+      if (rows.length < 3) { if (steady) rows.push(y); else rows.length = 0; continue; }
+      const P = fit();
+      if (E[y] < 0 || O[y] !== E[y] || (rows.length >= 6 && out(P(y), E[y]) >= 3)) {
+        a = y - 1; t = y;
+        if (apex) { // from behind the satin's edge turns inward below the armpit: start at its outermost row
+          for (let yy = y - 1; yy >= Math.max(y0, y - 100); yy--) if (E[yy] >= 0 && out(E[a], E[yy]) >= 0) a = yy; // (its first row)
+        } else while (a > rows[0] && out(P(a), E[a]) >= 1) a--; // back to where it left the line
+        break;
+      }
+      if (rows.length < 6 || out(P(y), E[y]) < 1.5) { rows.push(y); if (rows.length > 12) rows.shift(); } // (a drift does not bend it)
+    }
+    if (a < 0 || bad(a)) continue;
+    let b = -1;
+    if (apex) for (let y = Math.min(a + 130, h - 1); y > t; y--) if (E[y] >= 0 && bad(y)) { t = y; break; } // its last fault
+    for (let y = t + 1, clean = 0; y < a + 160 && y < h; y++) {
+      if (E[y] < 0) break;
+      // clean: no piece outside, no jump, and back within 3 px of where it left (the true edge may drift out
+      // a little over the armpit's length)
+      clean = bad(y) || out(E[a], E[y]) >= 3 + 0.03 * (y - a) ? 0 : clean + 1;
+      if (clean === 10) { b = y - 9; break; }
+    }
+    if (b < 0) continue;
+    for (let y = a + 1; y < b; y++) {
+      const base = E[a] + ((E[b] - E[a]) * (y - a)) / (b - a), r = y * w, f = Math.floor(base);
+      for (let x = Math.max(0, f - REACH); x <= Math.min(w - 1, f + REACH); x++) {
+        const k = Math.min(1, Math.max(0, side < 0 ? x + 1 - base : base + 1 - x)); // share inside the edge
+        if (k >= 1) continue;
+        if (m[(r + x) * 4 + c] > 0) freed[r + x] = 1;
+        for (const ch of c ? [0, c] : [0]) m[(r + x) * 4 + ch] = Math.round(m[(r + x) * 4 + ch] * k); // (and any cloth)
+      }
+    }
+    // a line of cloth one row thin left along the top of the gap under the arm: a true edge always has cloth
+    // above or below it
+    for (let y = a + 1; y < Math.min(b + 20, h - 1); y++) {
+      if (E[y] < 0) continue;
+      for (let x = E[y] - 8 * side, k = 0; k <= 8 + REACH && x > 0 && x < w - 1; x += side, k++) {
+        const p = y * w + x;
+        if (cloth(p) && !cloth(p - w) && !cloth(p + w)) { m[p * 4 + c] = 0; freed[p] = 1; }
+      }
+    }
+  }
 }
 
 /**
@@ -428,9 +517,9 @@ function outlineToCloth(img, mask, parts) {
     if (clothAround(p % w, (p / w) | 0) >= 17) { m[i] = 255; parts[p] = parts[p - 1] || parts[p + 1] || parts[p - w]; }
   }
 }
-const finish = ({ w, h, img, mask, parts, restored, set, buttons = null, gLining = false }) => {
+const finish = ({ w, h, img, mask, parts, restored, set, buttons = null, gLining = false, armpits = null }) => {
   const shade = shadeMap(img, mask);
-  return { w, h, img, mask, shade, parts, restored, set, buttons, gLining, soft: null };
+  return { w, h, img, mask, shade, parts, restored, set, buttons, gLining, armpits, soft: null };
 };
 
 /**
@@ -598,7 +687,7 @@ export function loadDressed(base, legsKey, beltBottom, vestKey = null) {
           const shown = (V.buttons ?? []).filter(([x, y]) => took[Math.round(y) * w + Math.round(x)]);
           if (shown.length) buttons = [...(buttons ?? []), ...shown];
         }
-        return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set, buttons, gLining: J.gLining });
+        return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set, buttons, gLining: J.gLining, armpits: J.armpits });
       }),
   );
 }
@@ -620,7 +709,7 @@ export function warmShirt(data) {
 
 function shirtMap(data) {
   if (data.shirtMap) return data.shirtMap;
-  const { w, h, img, mask, restored } = data;
+  const { w, h, img, mask, restored, armpits } = data;
   const d = img.data, m = mask.data, n = w * h;
   const y0 = Math.round(h * SHIRT_TOP), y1 = Math.round(h * SHIRT_BOTTOM);
   // the jacket's outline (its light grey edge, between the cloth and the backdrop) is no shirt: the shirt
@@ -690,6 +779,24 @@ function shirtMap(data) {
       if (mx >= 40 && (mx - mn <= 0.12 * mx + 6 || reddish) && around(p % w, (p / w) | 0) >= (reddish ? 14 : 13)) add.push(p);
     }
     for (const p of add) keep[p] = 1;
+  }
+  // (the waistcoat's pictures: the shirt's deep shadow under each arm, beside the waistcoat, which its mask had
+  // taken for cloth (trimArmholes): the shirt runs into the dark neutral pixels there and round them, so the
+  // shadow is the shirt colour's shading, not a grey strip)
+  if (armpits) {
+    const zone = grow(armpits, w, h, 6);
+    for (let step = 0; step < 14; step++) {
+      const add = [];
+      for (let p = y0 * w; p < y1 * w; p++) {
+        const i = p * 4;
+        if (keep[p] || !zone[p] || d[i + 3] < 200 || m[i] > 100 || m[i + 1] > 100) continue;
+        if (!(keep[p - 1] || keep[p + 1] || keep[p - w] || keep[p + w])) continue;
+        const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+        if (mx - mn <= 0.15 * mx + 6) add.push(p);
+      }
+      if (!add.length) break;
+      for (const p of add) keep[p] = 1;
+    }
   }
   // (in some pictures the cloth mask runs over a little of the shirt: the cuff showing under each sleeve from
   // behind, a few pixels at the collar's end. Light, neutral "cloth" joined to the shirt within a few pixels, in

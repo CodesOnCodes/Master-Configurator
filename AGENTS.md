@@ -168,7 +168,11 @@ builds the images with AI.
   ghost jacket as the waistcoat is against the jacket on the model). Alignment in `views/report.json` and
   `ghost/vest/report.json`; head and hands fit merged into `views/fit.json` and `people/back/fit.json`.
   The shirt's shading beside the waistcoat and the hips is cut out by brightness and by the no-jacket
-  trousers' width.
+  trousers' width. Under each arm the masks still ran 4-13 px past the waistcoat's edge into the shirt's deep
+  shadow (colour spread there in any cloth but grey); `trimArmholes` in `recolor.js` (browser, files unchanged)
+  cuts the cloth (front) or satin back (`back_vest`, G) to the straight line from where the edge leaves its
+  course (front) or the armpit's outermost row (back) to the first clean rows below, and `shirtMap` takes the
+  freed shadow as shirt (the shirt colour's shading).
 - Shown (`src/views.js`): jacket off, front or back: the waistcoat picture (legs as ordered, `loadDressed`).
   Jacket on, front: the jacket picture with the waistcoat laid into the jacket's front opening (row by row,
   the run of non-jacket pixels round the tie closed by the jacket on both sides; `loadDressed`'s `vestKey`),

@@ -763,6 +763,14 @@ export function loadDressed(base, legsKey, beltBottom, vestKey = null) {
             while (a > 0 && !jacket[r + a - 1] && cx - a < 320) a--;
             while (b < w - 1 && !jacket[r + b + 1] && b - cx < 320) b++;
             if (a === 0 || b === w - 1 || !jacket[r + a - 1] || !jacket[r + b + 1]) continue; // not closed: below the jacket
+            // the lapel's own edge: the jacket's mask stops 1-3 px short of it, unevenly; those grey lapel pixels
+            // (and its dark edge line) are the jacket's, not the waistcoat's (they took its colour, a ragged edge)
+            const lapel = (x) => {
+              const i = (r + x) * 4, R = J.img.data[i], G = J.img.data[i + 1], B = J.img.data[i + 2];
+              return J.img.data[i + 3] > 200 && jm[i + 1] < 64 && Math.max(R, G, B) < 165 && Math.max(R, G, B) - Math.min(R, G, B) < 22;
+            };
+            for (let k = 0; k < 4 && a <= b && lapel(a); k++, a++) { const i = (r + a) * 4; mo[i] = 255; mo[i + 1] = 0; parts[r + a] = 0; jacket[r + a] = 1; }
+            for (let k = 0; k < 4 && b >= a && lapel(b); k++, b--) { const i = (r + b) * 4; mo[i] = 255; mo[i + 1] = 0; parts[r + b] = 0; jacket[r + b] = 1; }
             for (let x = a; x <= b; x++) {
               const p = r + x;
               if (!vestNear[p] || V.parts[p] > 127) continue;

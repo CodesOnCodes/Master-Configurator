@@ -184,7 +184,10 @@ builds the images with AI.
 - Shown (`src/views.js`): jacket off, front or back: the waistcoat picture (legs as ordered, `loadDressed`).
   Jacket on, front: the jacket picture with the waistcoat laid into the jacket's front opening (row by row,
   the run of non-jacket pixels round the tie closed by the jacket on both sides; `loadDressed`'s `vestKey`),
-  with its visible buttons. Jacket on, back: the jacket hides it. G is painted as a lining (flat) where
+  with its visible buttons. The jacket's cloth mask stops 1-3 px short of the lapel's edge, unevenly, and the
+  waistcoat took those pixels (a ragged edge, the waistcoat's colour on the lapel): in the opening, up to 4 px
+  of the jacket picture's grey, neutral pixels (and the lapel's dark edge line) at each end of the row stay
+  the jacket's cloth. Jacket on, back: the jacket hides it. G is painted as a lining (flat) where
   `gLining` (ghost pictures, `back_vest`). The Waistcoat step and any waistcoat choice take the jacket off,
   from the front, framed as the Jacket step. Garment view: a third piece between jacket and trousers.
 - The waistcoat's hem (`fitVestHem` in `recolor.js`, `front_vest__` pictures; browser only, the parts files are

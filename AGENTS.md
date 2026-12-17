@@ -264,7 +264,8 @@ Done: 30 on-model front jackets (5 layouts x notch/peak x slim/standard/wide), f
 30 ghost-mannequin product views (same keys) in "The garment" view, and its back (3 vents x 8 trousers), with a lining choice (7 colours, all priced 0 until the
 owner sets prices in `LININGS` in `src/config.js`; the lining is in the order spec).
 Trousers and the waistcoat in their own cloths (both views, order spec, summary). DEMO PRICING, not confirmed by the owner:
-the dearest of the suit's cloths' surcharges plus `SPLIT_CLOTH_FEE` ($20) for each cloth beyond the first, in `src/config.js`.
+the dearest of the suit's cloths' surcharges plus `SPLIT_CLOTH_FEE` ($20) for each cloth beyond the first, in `src/config.js`
+(the owner chose to keep this demo price for the waistcoat's own cloth for now).
 Known issues: the five `peak_slim` images look too like `notch_slim` (redo with a firmer prompt); faint leftover notch mark on some
 peak lapels; the sleeve tips of some double-breasted jackets are jagged in the pictures themselves.
 Other models: switcher, tool and prompts done (see above). 5 models are in (`model_b` to `model_f`, from the owner's

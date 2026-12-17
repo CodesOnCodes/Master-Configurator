@@ -134,7 +134,7 @@ builds the images with AI.
 - Order options (`src/config.js`, Waistcoat step, after Trousers): `vest` (no / yes, +$69 as before), and once
   added (`when` on the option; `optionShown`) `vestStyle` (single / double), `vestButtons` (4, 5, 6 single; 6
   double), `vestLapel` (none / notch / peak), `vestBottom` (pointed / straight; straight only without a lapel).
-  The cut is free until the owner sets prices. Cut from the jacket's cloth; its back is satin in the lining's
+  The cut is free (confirmed by the owner). Cut from the jacket's cloth; its back is satin in the lining's
   colour (Midnight, which keeps the photo's own lining elsewhere, is painted in its chip colour there). The
   rule that greys out a waistcoat with a double-breasted jacket is unchanged.
 - Pictures from the owner's 34 images by `tools/process_vests.py` (`npm run vests -- "<folder>"`, then

@@ -186,8 +186,8 @@ export const OPTIONS = {
     default: 'no',
     values: [v('no', 'No waistcoat'), v('yes', 'Add waistcoat', { price: 69 })],
   },
-  // The waistcoat's cut (pictures by tools/process_vests.py). Shown once a waistcoat is added (`when`); free for
-  // now (owner to set prices). Cut from the jacket's cloth; its back is satin in the lining's colour.
+  // The waistcoat's cut (pictures by tools/process_vests.py). Shown once a waistcoat is added (`when`); free
+  // (confirmed by the owner). Cut from the jacket's cloth; its back is satin in the lining's colour.
   vestStyle: {
     label: 'Waistcoat style',
     type: 'choice',

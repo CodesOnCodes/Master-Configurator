@@ -1457,6 +1457,11 @@ summary:hover { color: var(--gold-hi); }
   .salon-side { top: 8px; }
   .salon-side button { padding: 5px 12px; font-size: 8.5px; }
   .gbar-tab-pick { font-size: 13px; overflow: hidden; max-width: 100%; }
+  /* (five tabs with a waistcoat: tighter, and a long pick ends in an ellipsis) */
+  .gbar-tabs:has(.gbar-tab:nth-child(5)) .gbar-tab { padding: 6px 4px; }
+  .gbar-tabs:has(.gbar-tab:nth-child(5)) .gbar-tab-name { letter-spacing: 0.08em; font-size: 8.5px; }
+  .gbar-tabs:has(.gbar-tab:nth-child(5)) .gbar-tab-pick { display: block; font-size: 12px; text-overflow: ellipsis; }
+  .gbar-tabs:has(.gbar-tab:nth-child(5)) .gbar-tab-pick i { display: none; }
   .gbar-panel { grid-column: 1 / -1; }
   .garment { align-content: center; }
   .gbar-swatches { flex-direction: column; align-items: stretch; gap: 10px; overflow: visible; }

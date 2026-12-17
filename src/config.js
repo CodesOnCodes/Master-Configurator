@@ -44,6 +44,9 @@ export const TROUSER_FABRICS = [
   v('match', 'Same as the jacket', { color: null, sameAs: 'fabric' }),
   ...FABRICS.map((f) => ({ ...f, price: 0 })), // priced in priceBreakdown, with the jacket's cloth
 ];
+/* The waistcoat in its own cloth: the same list, priced the same way (DEMO PRICING, as above: the dearest of the
+ * suit's cloths, plus SPLIT_CLOTH_FEE for each cloth beyond the first). */
+export const VEST_FABRICS = TROUSER_FABRICS;
 
 /* Names for the models (people) the customer can see the suit on, by the id their image was saved under
  * (tools/process_people.py). A model without a name here is called "Model 2", "Model 3", ... in turn. */
@@ -186,8 +189,18 @@ export const OPTIONS = {
     default: 'no',
     values: [v('no', 'No waistcoat'), v('yes', 'Add waistcoat', { price: 69 })],
   },
+  // The waistcoat's cloth: the jacket's (default) or its own (painted on the same pictures). Shown once a
+  // waistcoat is added.
+  vestFabric: {
+    label: 'Waistcoat cloth',
+    type: 'swatch',
+    default: 'match',
+    preview: true,
+    values: VEST_FABRICS,
+    when: (c) => c.vest === 'yes',
+  },
   // The waistcoat's cut (pictures by tools/process_vests.py). Shown once a waistcoat is added (`when`); free
-  // (confirmed by the owner). Cut from the jacket's cloth; its back is satin in the lining's colour.
+  // (confirmed by the owner). Its back is satin in the lining's colour.
   vestStyle: {
     label: 'Waistcoat style',
     type: 'choice',
@@ -246,7 +259,7 @@ export const STEPS = [
   { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'buttonFinish', 'lapel', 'lapelWidth', 'lining', 'vent'], note: 'Vents are at the back of the jacket: choosing one turns the model round (Front / Back above the picture).' },
   { id: 'styling', label: 'Shirt & tie', options: ['shirt', 'tie'] },
   { id: 'trousers', label: 'Trousers', options: ['trouserFabric', 'fit', 'pleats', 'backPockets', 'cuffs'], note: `A second cloth adds a ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, and the dearer cloth's surcharge applies (demo prices). The model shows the trousers with the jacket off; the Jacket and Back buttons above the picture show them under the jacket and from behind.` },
-  { id: 'waistcoat', label: 'Waistcoat', options: ['vest', 'vestStyle', 'vestButtons', 'vestLapel', 'vestBottom'], note: "Cut from the jacket's cloth, with a satin back in the lining's colour. The model shows it with the jacket off; the Jacket button above the picture puts the jacket on over it." },
+  { id: 'waistcoat', label: 'Waistcoat', options: ['vest', 'vestFabric', 'vestStyle', 'vestButtons', 'vestLapel', 'vestBottom'], note: `Cut from the jacket's cloth unless you choose another (a further ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, demo price), with a satin back in the lining's colour. The model shows it with the jacket off; the Jacket button above the picture puts the jacket on over it.` },
   { id: 'size', label: 'Size', options: ['jacketSize', 'jacketLength', 'waist', 'trouserLength'] },
   { id: 'review', label: 'Review', options: [] },
 ];
@@ -260,6 +273,17 @@ export const trouserCloth = (config) =>
     : findValue('fabric', config.fabric);
 /** True when jacket and trousers are cut from two different cloths. */
 export const twoCloths = (config) => trouserCloth(config).id !== config.fabric;
+/** The cloth the waistcoat is cut from: the jacket's, unless another one was chosen. */
+export const vestCloth = (config) =>
+  config.vestFabric && config.vestFabric !== 'match' && config.vestFabric !== config.fabric
+    ? findValue('fabric', config.vestFabric) ?? findValue('fabric', config.fabric)
+    : findValue('fabric', config.fabric);
+/** The suit's distinct cloths (jacket, trousers, and the waistcoat when there is one), in that order. */
+const suitCloths = (config) => {
+  const all = [findValue('fabric', config.fabric), trouserCloth(config)];
+  if (config.vest === 'yes') all.push(vestCloth(config));
+  return all.filter((c, k) => all.findIndex((d) => d.id === c.id) === k);
+};
 
 /* ------------------------------------------------------------------ rules
  * A rule returns null (available), { hidden: true } (not shown) or
@@ -310,15 +334,18 @@ export function normalize(input = {}, changedKey) {
 export function priceBreakdown(config) {
   const items = [{ label: config.vest === 'yes' ? 'Three-piece suit base' : 'Two-piece suit base', amount: BASE_PRICE }];
   for (const [key, opt] of Object.entries(OPTIONS)) {
-    if (key === 'trouserFabric') continue; // priced with the jacket's cloth below
+    if (key === 'trouserFabric' || key === 'vestFabric') continue; // priced with the jacket's cloth below
     if (!optionShown(key, config)) continue; // (a waistcoat's cut without a waistcoat)
     const val = findValue(key, config[key]);
-    if (key === 'fabric' && twoCloths(config)) {
-      // demo pricing: the dearer cloth's surcharge, plus a fee for cutting from two cloths
-      const tr = trouserCloth(config);
-      const dear = (tr.price ?? 0) > (val.price ?? 0) ? tr : val;
-      if (dear.price) items.push({ label: `Cloth: ${dear.label} (the dearer of the two)`, amount: dear.price });
-      items.push({ label: 'Jacket and trousers in two cloths', amount: SPLIT_CLOTH_FEE });
+    const cloths = key === 'fabric' ? suitCloths(config) : null;
+    if (cloths && cloths.length > 1) {
+      // demo pricing: the dearest cloth's surcharge, plus a fee for each cloth beyond the first
+      const dear = cloths.reduce((a, b) => ((b.price ?? 0) > (a.price ?? 0) ? b : a));
+      const two = cloths.length === 2;
+      if (dear.price) items.push({ label: `Cloth: ${dear.label} (${two ? 'the dearer of the two' : 'the dearest of the three'})`, amount: dear.price });
+      const label = !two ? 'Jacket, trousers and waistcoat in three cloths'
+        : twoCloths(config) ? 'Jacket and trousers in two cloths' : 'Waistcoat in its own cloth';
+      items.push({ label, amount: SPLIT_CLOTH_FEE * (cloths.length - 1) });
       continue;
     }
     if (val?.price) items.push({ label: `${opt.label}: ${val.label}`, amount: val.price });
@@ -339,7 +366,7 @@ export function buildOrderSpec(config) {
     trousers: { cloth: trouserCloth(config).label, fit: name('fit'), pleats: name('pleats'), backPockets: name('backPockets'), hem: name('cuffs') },
     waistcoat:
       config.vest === 'yes'
-        ? { style: name('vestStyle'), buttons: name('vestButtons'), lapel: name('vestLapel'), bottom: name('vestBottom'), cloth: name('fabric'), back: `${name('lining')} satin` }
+        ? { style: name('vestStyle'), buttons: name('vestButtons'), lapel: name('vestLapel'), bottom: name('vestBottom'), cloth: vestCloth(config).label, back: `${name('lining')} satin` }
         : false,
     shirt: name('shirt'),
     tie: name('tie'),

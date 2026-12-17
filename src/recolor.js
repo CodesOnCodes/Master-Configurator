@@ -297,7 +297,9 @@ function raw(set, key) {
     if (key === 'back_vest') trimArmholes(mask, armpits, 1, true); // its satin back (G)
     // in the waistcoat's pictures from behind (and in the garment view) G is the satin back: painted as a lining
     const gLining = ghost || key === 'back_vest';
-    return { w, h, img, mask, parts, restored, set, buttons: buttonsFor(set, key), gLining, armpits };
+    // (in the waistcoat's own pictures (front, jacket off) the top garment, parts 0, is the waistcoat)
+    const vestTop = key.startsWith('front_vest__');
+    return { w, h, img, mask, parts, restored, set, buttons: buttonsFor(set, key), gLining, armpits, vestTop };
   });
 }
 
@@ -492,9 +494,23 @@ function outlineToCloth(img, mask, parts) {
     m[i + 2] = 255;
     parts[p] = parts[add[k + 1]];
   }
-  // the tie's soft red fringe, just outside the tie mask: it is the tie's (a navy or black tie had a red rim)
+  // the tie's own claret the tie mask left out (the knot's shadowed side under the collar's point, a few px
+  // wide): dark red pixels joined to the tie are the tie (they kept the photo's red, beside a navy tie)
   const tie = new Uint8Array(n);
   for (let p = 0; p < n; p++) if (m[p * 4 + 1] > 127) tie[p] = 1;
+  for (let step = 0; step < 10; step++) {
+    const more = [];
+    for (let p = w; p < n - w; p++) {
+      const i = p * 4;
+      if (tie[p] || m[i] > 127 || d[i + 3] < 200) continue;
+      if (!(tie[p - 1] || tie[p + 1] || tie[p - w] || tie[p + w])) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      // (claret: red well above green, blue about green; deep in the shadow only a little red is left)
+      if (r < 120 && b >= 0.7 * g && ((r >= 30 && r >= 1.5 * g + 8) || (r < 30 && r >= g + 10))) more.push(p);
+    }
+    if (!more.length) break;
+    for (const p of more) { tie[p] = 1; m[p * 4 + 1] = 255; m[p * 4 + 2] = 255; }
+  }
   const nearTie = grow(tie, w, h, 5);
   // (a fringe pixel is part tie red, part shirt: its share of red, a, goes to the tie, and the rest is made the
   // shirt's neutral, which the shirt colour then takes)
@@ -517,9 +533,9 @@ function outlineToCloth(img, mask, parts) {
     if (clothAround(p % w, (p / w) | 0) >= 17) { m[i] = 255; parts[p] = parts[p - 1] || parts[p + 1] || parts[p - w]; }
   }
 }
-const finish = ({ w, h, img, mask, parts, restored, set, buttons = null, gLining = false, armpits = null }) => {
+const finish = ({ w, h, img, mask, parts, restored, set, buttons = null, gLining = false, armpits = null, vestTop = false, vestMap = null }) => {
   const shade = shadeMap(img, mask);
-  return { w, h, img, mask, shade, parts, restored, set, buttons, gLining, armpits, soft: null };
+  return { w, h, img, mask, shade, parts, restored, set, buttons, gLining, armpits, vestTop, vestMap, soft: null };
 };
 
 /**
@@ -655,6 +671,7 @@ export function loadDressed(base, legsKey, beltBottom, vestKey = null) {
           }
         }
         let buttons = J.buttons;
+        let vestMap = null; // the waistcoat's pixels in the jacket's opening (painted in the waistcoat's cloth)
         if (V) {
           // The waistcoat under the jacket: where the jacket's front opening (row by row, the run of non-jacket
           // pixels around the tie, closed by the jacket on both sides) shows what the waistcoat picture has as
@@ -684,10 +701,11 @@ export function loadDressed(base, legsKey, beltBottom, vestKey = null) {
               took[p] = 1;
             }
           }
+          vestMap = took;
           const shown = (V.buttons ?? []).filter(([x, y]) => took[Math.round(y) * w + Math.round(x)]);
           if (shown.length) buttons = [...(buttons ?? []), ...shown];
         }
-        return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set, buttons, gLining: J.gLining, armpits: J.armpits });
+        return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set, buttons, gLining: J.gLining, armpits: J.armpits, vestTop: J.vestTop, vestMap });
       }),
   );
 }
@@ -1204,15 +1222,18 @@ function btnTilt(t) {
   if (t < 0.84) return -0.18 - 0.5 * ((t - 0.68) / 0.16); // up the inside of the rim
   return 1.6 * ((t - 0.84) / 0.16) ** 1.3;             // over the rounded rim and down to the cloth
 }
-function paintButtons(o, data, finish, cloth) {
-  const { w, h, img, buttons, shade, mask } = data;
+function paintButtons(o, data, finish, cloth, vestCloth = cloth) {
+  const { w, h, img, buttons, shade, mask, vestMap } = data;
   if (!buttons || !finish || !finish.color) return;
   const kind = finish.kind || 'plain';
   const base = lin3(finish.color);
-  const thread = lin3(cloth && cloth.color ? cloth.color : '#6f7177');
+  const threadOf = (c) => lin3(c && c.color ? c.color : '#6f7177');
+  const clothThread = threadOf(cloth), vestThread = threadOf(vestCloth);
   const m = mask.data;
   const out = [0, 0, 0];
   for (const [bx, by, r] of buttons) {
+    // (the waistcoat's buttons in the jacket's opening are sewn with the waistcoat's thread)
+    const thread = vestMap && vestMap[Math.round(by) * w + Math.round(bx)] ? vestThread : clothThread;
     const seed = (Math.round(bx) * 31 + Math.round(by) * 17) | 0;
     // the light falling on this button: the cloth's own shade just around it
     const ringS = [];
@@ -1312,7 +1333,7 @@ function paintButtons(o, data, finish, cloth) {
   }
 }
 
-export function paint(canvas, data, fabric, tie, trousers = fabric, person = null, fit = null, shirt = null, button = null) {
+export function paint(canvas, data, fabric, tie, trousers = fabric, person = null, fit = null, shirt = null, button = null, vest = fabric) {
   const { w, h, img, mask, shade, parts } = data;
   TIE_W = w;
   canvas.width = w;
@@ -1326,6 +1347,12 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
     const { idx, reg, wgt, px } = person;
     const cuff0 = Math.round(h * CUFF_TOP), cuff1 = Math.round(h * CUFF_BOTTOM);
     const { near: cuffNear, w8: sw8 } = shirtMap(data); // (cuffNear: within 4 px of this picture's shirt)
+    const byKnot = (x, y) => { // within 10 px of the tie
+      for (let yy = Math.max(0, y - 10); yy <= Math.min(h - 1, y + 10); yy++) {
+        for (let xx = Math.max(0, x - 10); xx <= Math.min(w - 1, x + 10); xx++) if (m[(yy * w + xx) * 4 + 1] > 127) return true;
+      }
+      return false;
+    };
     for (let k = 0; k < idx.length; k++) {
       const p = idx[k];
       const f = fit[reg[k]];
@@ -1333,6 +1360,7 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
       if (x < 0 || y < 0 || x >= w || y >= h) continue;
       const i = (y * w + x) * 4;
       if (m[i] + m[i + 1] >= 254) continue; // all cloth or tie: the jacket is in front
+      if (m[i + 1] > 0) continue; // the tie's soft edge (part tie, part neutral shadow) is this picture's too
       // Near the jacket's cloth keep the picture's own background, shirt and jacket-grey pixels: the
       // jacket's soft edge and its outermost pixels (which the cloth mask leaves out), and the shirt along the
       // lapels, are this picture's. Skin and dark shadows there come from the new model (the old ones must go).
@@ -1357,10 +1385,30 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
       // (a not fully opaque pixel is the old outline's soft edge, or background: it gives way too)
       // (the tie's soft red edge, outside the tie mask, is far redder than any skin: it stays)
       const tieEdge = io[i] > 2 * io[i + 1] && io[i] > 1.8 * io[i + 2] && io[i] > 40;
+      // (and the neutral shadow right beside the tie, between the knot and the collar's point: it is the
+      // knot's, not the old man's; a hole or the layer's red showed there)
+      if (mx - mn < 0.14 * mx + 4) {
+        let byTie = false;
+        for (let r = 1; r <= 3 && !byTie; r++) {
+          const up = y >= r ? i - r * w * 4 : i, dn = y + r < h ? i + r * w * 4 : i;
+          const lf = x >= r ? i - r * 4 : i, rt = x + r < w ? i + r * 4 : i;
+          byTie = m[up + 1] > 127 || m[dn + 1] > 127 || m[lf + 1] > 127 || m[rt + 1] > 127;
+        }
+        if (byTie) continue;
+      }
       // (neutral but darker than shirt shading is hair's edge or shadow)
       const oldPerson = !tieEdge && (io[i + 3] < 250 || mx < 110 || mx - mn >= 0.12 * mx);
+      // (the layer's own photo had a red tie: by the knot its claret edge and the red glow it cast on his shirt's
+      // shadow, red above green with blue about green, are not drawn; skin there has blue well below green, and
+      // a beard's dark red-brown is further from the knot)
+      const redGlow = px[j] > px[j + 1] + 8 && px[j + 2] >= px[j + 1] - 6;
+      const claret = px[j] < 120 && px[j + 2] >= 0.7 * px[j + 1] && px[j] >= 1.5 * px[j + 1] + 8;
+      if ((redGlow || claret) && byKnot(x, y)) continue;
       const newPerson = px[j + 3] >= 128 && (lx < 70 || lx - ln >= 0.12 * lx);
       if (!oldPerson && !newPerson) continue;
+      // (where the layer has nothing, this picture's shirt shading stays: a hole opened in the shirt beside
+      // the knot)
+      if (px[j + 3] < 128 && io[i + 3] >= 250 && mx - mn < 0.14 * mx + 4 && sw8[y * w + x] > 0 && byKnot(x, y)) continue;
       const z = wgt[k];
       if (px[j + 3] < 128 && y >= cuff0 && y < cuff1) {
         // under a cuff, where this picture's wrist is wider than the layer's: the cuff runs on (a light grey,
@@ -1393,9 +1441,15 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
     }
   }
   noise();
-  const fabJ = fabric.color ? fabricModel(fabric) : null;
-  const fabT = trousers === fabric ? fabJ : trousers.color ? fabricModel(trousers) : null;
-  const soft = (fabJ && fabJ.pattern) || (fabT && fabT.pattern) ? softOf(data) : null; // only stripes and checks drape
+  // the waistcoat in its own cloth: in its own pictures it is the top garment (the jacket's share); with the
+  // jacket on, the pixels laid into the jacket's opening (vestMap)
+  const { vestTop, vestMap } = data;
+  const fabJ0 = fabric.color ? fabricModel(fabric) : null;
+  const fabV = vest === fabric ? fabJ0 : vest.color ? fabricModel(vest) : null;
+  const fabJ = vestTop ? fabV : fabJ0;
+  const fabT = trousers === fabric ? fabJ0 : trousers.color ? fabricModel(trousers) : null;
+  const inVest = vestMap && fabV !== fabJ0 ? vestMap : null;
+  const soft = (fabJ && fabJ.pattern) || (fabT && fabT.pattern) || (inVest && fabV && fabV.pattern) ? softOf(data) : null; // only stripes and checks drape
   const two = fabT !== fabJ;
   const tl = tie.color ? lin3(tie.color) : null;
   const silk = !data.gLining; // a tie (where G is a lining, the garment view and the waistcoat's back: flat)
@@ -1407,7 +1461,8 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
     const tm = m[i + 1] / 255;
     // share of this pixel that is trousers (only matters when they have their own cloth)
     const q = two ? parts[p] / 255 : 0;
-    const usesJ = q < 1 && fabJ, usesT = q > 0 && fabT;
+    const fJ = inVest && inVest[p] ? fabV : fabJ; // (the top garment here: jacket or waistcoat)
+    const usesJ = q < 1 && fJ, usesT = q > 0 && fabT;
     // where cloth and tie/lining meet, a pixel can belong partly to each (R + G <= 255): blend both
     const doF = fm > 0 && (usesJ || usesT);
     const doT = tm > 0 && tl;
@@ -1419,7 +1474,7 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
     if (doF) {
       const x = p % w, y = (p / w) | 0;
       // a cloth left as the photo's own grey keeps the photo's pixel
-      if (fabJ && q < 1) { clothColor(fabJ, p, x, y, soft, cj); lightUp(cj, s); } else { cj[0] = o[i]; cj[1] = o[i + 1]; cj[2] = o[i + 2]; }
+      if (fJ && q < 1) { clothColor(fJ, p, x, y, soft, cj); lightUp(cj, s); } else { cj[0] = o[i]; cj[1] = o[i + 1]; cj[2] = o[i + 2]; }
       if (q > 0) {
         if (fabT) { clothColor(fabT, p, x, y, soft, ct); lightUp(ct, s); } else { ct[0] = o[i]; ct[1] = o[i + 1]; ct[2] = o[i + 2]; }
         for (let c = 0; c < 3; c++) cj[c] += (ct[c] - cj[c]) * q;
@@ -1480,6 +1535,6 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
     }
   }
   if (person) mendCuffs(o, data, touched, !!sh);
-  paintButtons(o, data, button, fabric);
+  paintButtons(o, data, button, vestTop ? vest : fabric, vest);
   canvas.getContext('2d').putImageData(out, 0, 0);
 }

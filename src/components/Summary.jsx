@@ -38,7 +38,7 @@ export default function Summary({ config, onAddToCart }) {
       <dl className="spec">
         <dt>Jacket</dt>
         <dd>
-          {spec.trousers.cloth !== spec.fabric && <>{spec.fabric}, </>}
+          {(spec.trousers.cloth !== spec.fabric || (spec.waistcoat && spec.waistcoat.cloth !== spec.fabric)) && <>{spec.fabric}, </>}
           {spec.jacket.style}, {spec.jacket.buttons}{config.buttonFinish !== 'match' && ` (${spec.jacket.buttonFinish.toLowerCase()})`}, {spec.jacket.lapel.toLowerCase()} lapel ({spec.jacket.lapelWidth.toLowerCase()}), {spec.jacket.lining.toLowerCase()} lining, {spec.jacket.vent.toLowerCase()}
         </dd>
         <dt>Trousers</dt>
@@ -50,6 +50,7 @@ export default function Summary({ config, onAddToCart }) {
           <>
             <dt>Waistcoat</dt>
             <dd>
+              {spec.waistcoat.cloth !== spec.fabric && <>{spec.waistcoat.cloth}, </>}
               {spec.waistcoat.style}, {spec.waistcoat.buttons}, {spec.waistcoat.lapel === 'No lapel' ? 'no lapel' : `${spec.waistcoat.lapel.toLowerCase()} lapel`}, {spec.waistcoat.bottom.toLowerCase()} bottom, {spec.waistcoat.back.toLowerCase()} back
             </dd>
           </>

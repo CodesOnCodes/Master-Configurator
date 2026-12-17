@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FABRICS, LININGS, OPTIONS, findValue, formatPrice, priceBreakdown, trouserCloth, twoCloths } from '../config.js';
+import { FABRICS, LININGS, OPTIONS, findValue, formatPrice, priceBreakdown, trouserCloth, twoCloths, vestCloth } from '../config.js';
 import { paint, loadVariant } from '../recolor.js';
 import { GHOST_VARIANTS, resolveVariant } from '../variants.js';
 import layout from '../assets/ghost_report.json';
@@ -38,6 +38,7 @@ const LOUPE = 190; // css px
 const TABS = [
   { id: 'cloth', label: 'Cloth' },
   { id: 'trousers', label: 'Trousers' },
+  { id: 'waistcoat', label: 'Waistcoat' }, // (only when a waistcoat is ordered)
   { id: 'lining', label: 'Lining' },
   { id: 'back', label: 'Back' },
 ];
@@ -99,6 +100,8 @@ export default function Garment({ config, onChange, onClose }) {
   const fabric = findValue('fabric', config.fabric);
   const trousers = trouserCloth(config);
   const split = twoCloths(config);
+  const vestC = vestCloth(config);
+  const ownVest = config.vest === 'yes' && vestC.id !== fabric.id; // the waistcoat in its own cloth
   const lining = findValue('lining', config.lining);
   const button = findValue('buttonFinish', config.buttonFinish);
   const label = (k) => findValue(k, config[k])?.label ?? '';
@@ -141,7 +144,7 @@ export default function Garment({ config, onChange, onClose }) {
         if (!sources.current[id]) sources.current[id] = document.createElement('canvas');
         // (the waistcoat's satin is grey in its pictures: Midnight, the photo's own lining, is painted there)
         const lin = id === 'waistcoat' && !lining.color ? { ...lining, color: lining.chip } : lining;
-        paint(sources.current[id], all[i], fabric, lin, trousers, null, null, null, button);
+        paint(sources.current[id], all[i], id === 'waistcoat' ? vestC : fabric, lin, trousers, null, null, null, button);
         const m = measure(all[i], id === 'waistcoat' ? 'waistcoat' : null);
         for (const piece of pieces) {
           if (id === 'both' || id === piece) {
@@ -173,7 +176,7 @@ export default function Garment({ config, onChange, onClose }) {
     return () => {
       alive = false;
     };
-  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', vest ? vestKey(config, back) : '', fabric, trousers, lining, button]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', vest ? vestKey(config, back) : '', fabric, trousers, vestC, lining, button]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dialog behaviour: Escape closes, page behind does not scroll, focus starts on the close button.
   const close = () => {
@@ -331,7 +334,7 @@ export default function Garment({ config, onChange, onClose }) {
   // the lining shows only from the front, the vent and back pockets only from behind
   const choose = (t) => {
     setTab(t);
-    if (t === 'lining') setSide('front');
+    if (t === 'lining' || t === 'waistcoat') setSide('front');
     if (t === 'back' && HAS_BACK(config)) setSide('back');
   };
 
@@ -441,7 +444,9 @@ export default function Garment({ config, onChange, onClose }) {
         <div className="gbar-tabs" role="tablist" aria-label="Choose">
           {TABS.map((t) => {
             if (t.id === 'back' && !BACKS.size) return null;
-            const pick = t.id === 'cloth' ? fabric : t.id === 'trousers' ? (split ? trousers : null) : t.id === 'lining' ? lining : null;
+            if (t.id === 'waistcoat' && config.vest !== 'yes') return null;
+            const pick = t.id === 'cloth' ? fabric : t.id === 'trousers' ? (split ? trousers : null)
+              : t.id === 'waistcoat' ? (ownVest ? vestC : null) : t.id === 'lining' ? lining : null;
             return (
               <button
                 key={t.id}
@@ -453,7 +458,7 @@ export default function Garment({ config, onChange, onClose }) {
                 className={`gbar-tab ${tab === t.id ? 'on' : ''}`}
                 onClick={() => choose(t.id)}
               >
-                <span className="gbar-tab-name">{t.id === 'cloth' && split ? 'Jacket' : t.label}</span>
+                <span className="gbar-tab-name">{t.id === 'cloth' && (split || ownVest) ? 'Jacket' : t.label}</span>
                 <span className="gbar-tab-pick">
                   {t.id === 'back' ? (
                     label('vent')
@@ -505,6 +510,28 @@ export default function Garment({ config, onChange, onClose }) {
                           on={split && trousers.id === f.id}
                           onPick={() => onChange('trouserFabric', f.id)}
                         />
+                      ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {tab === 'waistcoat' && config.vest === 'yes' && (
+            <div className="gbar-swatches" role="radiogroup" aria-label="Waistcoat cloth">
+              <div className="gbar-group">
+                <span className="gbar-group-name">Matching</span>
+                <div className="gbar-row">
+                  <Swatch item={fabric} label="Same as the jacket" same on={!ownVest} onPick={() => onChange('vestFabric', 'match')} />
+                </div>
+              </div>
+              {groups.map((g) => (
+                <div className="gbar-group" key={g.name}>
+                  <span className="gbar-group-name">{g.name}</span>
+                  <div className="gbar-row">
+                    {g.items
+                      .filter((f) => f.id !== config.fabric)
+                      .map((f) => (
+                        <Swatch key={f.id} item={f} on={ownVest && vestC.id === f.id} onPick={() => onChange('vestFabric', f.id)} />
                       ))}
                   </div>
                 </div>

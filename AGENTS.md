@@ -44,8 +44,9 @@ builds the images with AI.
   trousers floating apart, with a loupe, detail points and live cloth + lining choices. Same recolouring; there the mask's
   G channel is the inside lining (painted the way the tie is), and buttons are tonal, as on the model.
   Its choices sit in one bar under the picture (owner's request: simpler, less crowded): tabs Cloth (Jacket when the
-  trousers differ) | Trousers | Lining, each showing its current pick; only the open tab's flat swatches show, by
-  collection; the price on the right. On phones the bar stacks and the swatches wrap.
+  trousers or waistcoat differ) | Trousers | Waistcoat (with one ordered) | Lining, each showing its current pick; only
+  the open tab's flat swatches show, by collection; the price on the right. On phones the bar stacks and the swatches
+  wrap (with five tabs they tighten and a long pick ends in an ellipsis).
   Front / Back (pill at the top of the salon): from behind, the jacket comes from `src/assets/ghost/back/jacket__<vent>`
   and the trousers from `trousers__<fit>_<cuffs>_<backPockets>` (each picture keeps only its own half; mask R cloth,
   G 0, B outline), made by `tools/process_ghost_back.py` from the owner's 7 back pictures (`npm run ghost-back --
@@ -106,8 +107,12 @@ builds the images with AI.
 - `outlineToCloth` (on-model and view pictures, not the garment view; fixes the masks in the browser, the files
   are unchanged): the grey outline pixels the cloth mask leaves (between cloth and backdrop, above the shoes),
   the lapels' grey edge line beside the shirt, the dark shadow between a hand and the jacket and pinholes inside
-  the cloth become cloth; the tie's red fringe (within 5 px) is split into its tie share and a neutral rest
-  (the shirt colour), so a navy or black tie has no red or pink rim.
+  the cloth become cloth; dark claret joined to the tie (the knot's shadowed side under the collar's point, which
+  the tie mask missed) becomes tie; the tie's red fringe (within 5 px) is split into its tie share and a neutral
+  rest (the shirt colour), so a navy or black tie has no red or pink rim. With another model, the person swap
+  keeps the picture's tie-edge pixels and the neutral shadow within 3 px of the tie, never draws the layer's own
+  red tie edge or its red glow within 10 px of the tie, and keeps the shirt's shading where the layer is
+  see-through by the knot (a red streak or a white hole showed beside the knot).
 - Colour chips (`.dot` in `styles.css`) are flat cloth swatches with a faint weave, no gloss.
 - From behind (and wherever the masks slip): the cloth mask of the back jacket pictures covers the shirt cuff
   under each sleeve and a few pixels at the collar's end; `shirtMap` takes light neutral "cloth" joined to the
@@ -156,7 +161,10 @@ builds the images with AI.
 - Order options (`src/config.js`, Waistcoat step, after Trousers): `vest` (no / yes, +$69 as before), and once
   added (`when` on the option; `optionShown`) `vestStyle` (single / double), `vestButtons` (4, 5, 6 single; 6
   double), `vestLapel` (none / notch / peak), `vestBottom` (pointed / straight; straight only without a lapel).
-  The cut is free (confirmed by the owner). Cut from the jacket's cloth; its back is satin in the lining's
+  The cut is free (confirmed by the owner). `vestFabric` (after `vest`): the jacket's cloth ('match', default)
+  or its own (`vestCloth(config)`); painted on the same pictures: in the waistcoat's own pictures the top garment
+  (`vestTop`), with the jacket on the pixels laid into its opening (`vestMap`, also its buttons' thread); the
+  garment view has a Waistcoat tab. Its back is satin in the lining's
   colour (Midnight, which keeps the photo's own lining elsewhere, is painted in its chip colour there). The
   rule that greys out a waistcoat with a double-breasted jacket is unchanged.
 - Pictures from the owner's 34 images by `tools/process_vests.py` (`npm run vests -- "<folder>"`, then
@@ -255,8 +263,8 @@ Done: 30 on-model front jackets (5 layouts x notch/peak x slim/standard/wide), f
 18 cloths in two collections (`group` in `FABRICS`: 'The plains', 'Stripes & checks'); prices confirmed by the owner.
 30 ghost-mannequin product views (same keys) in "The garment" view, and its back (3 vents x 8 trousers), with a lining choice (7 colours, all priced 0 until the
 owner sets prices in `LININGS` in `src/config.js`; the lining is in the order spec).
-Trousers in their own cloth (both views, order spec, summary). DEMO PRICING, not confirmed by the owner: the dearer of the
-two cloths' surcharges plus `SPLIT_CLOTH_FEE` ($20) in `src/config.js`.
+Trousers and the waistcoat in their own cloths (both views, order spec, summary). DEMO PRICING, not confirmed by the owner:
+the dearest of the suit's cloths' surcharges plus `SPLIT_CLOTH_FEE` ($20) for each cloth beyond the first, in `src/config.js`.
 Known issues: the five `peak_slim` images look too like `notch_slim` (redo with a firmer prompt); faint leftover notch mark on some
 peak lapels; the sleeve tips of some double-breasted jackets are jagged in the pictures themselves.
 Other models: switcher, tool and prompts done (see above). 5 models are in (`model_b` to `model_f`, from the owner's

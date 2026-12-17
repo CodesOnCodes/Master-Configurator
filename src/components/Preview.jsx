@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { findValue, trouserCloth, twoCloths } from '../config.js';
+import { findValue, trouserCloth, twoCloths, vestCloth } from '../config.js';
 import { paint, warmShirt } from '../recolor.js';
 import { HAS_BACK, HAS_NO_JACKET, pictureFor, vestShown } from '../views.js';
 import { resolveVariant } from '../variants.js';
@@ -83,7 +83,13 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
   const liningOpt = findValue('lining', config.lining);
   const lining = liningOpt.color ? liningOpt : { ...liningOpt, color: liningOpt.chip };
   const trousers = trouserCloth(config);
-  const cloth = twoCloths(config) ? `${fabric.label} jacket, ${trousers.label} trousers` : fabric.label;
+  const vestC = vestCloth(config); // (the jacket's cloth unless the waistcoat has its own)
+  const ownVest = vestShown(config) && vestC.id !== fabric.id;
+  const cloth = !twoCloths(config) && !ownVest
+    ? fabric.label
+    : [twoCloths(config) ? `${fabric.label} jacket, ${trousers.label} trousers` : `${fabric.label} jacket and trousers`, ownVest && `${vestC.label} waistcoat`]
+        .filter(Boolean)
+        .join(', ');
 
   const label = (k) => findValue(k, config[k])?.label ?? '';
   const jacketCaption = [
@@ -122,7 +128,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     else if (config.backPockets !== was.backPockets) { setSide('back'); setJacket(false); }
     else if (config.pleats !== was.pleats) { setSide('front'); setJacket(false); }
     else if (config.fit !== was.fit || config.cuffs !== was.cuffs) setJacket(false);
-    else if (['vest', 'vestStyle', 'vestButtons', 'vestLapel', 'vestBottom'].some((k) => config[k] !== was[k])) { setSide('front'); setJacket(false); }
+    else if (['vest', 'vestFabric', 'vestStyle', 'vestButtons', 'vestLapel', 'vestBottom'].some((k) => config[k] !== was[k])) { setSide('front'); setJacket(false); }
   }, [config]);
 
   useEffect(() => {
@@ -144,7 +150,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
       const el = canvases[next].current;
       if (!el) return;
       // (from behind, the waistcoat's G is its satin back, in the lining's colour)
-      paint(el, data, fabric, pic.lining ? lining : tie, trousers, who, who && fitFor(pic.fitKey), shirt, button);
+      paint(el, data, fabric, pic.lining ? lining : tie, trousers, who, who && fitFor(pic.fitKey), shirt, button, vestC);
       painted.current = true;
       frontRef.current = next;
       tailorRef.current = false;
@@ -165,7 +171,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     return () => {
       alive = false;
     };
-  }, [pic.key, fabric, trousers, tie, shirt, button, person, pic.lining ? lining.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pic.key, fabric, trousers, vestC, tie, shirt, button, person, pic.lining ? lining.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
    * Background preparation: a picture takes a few tenths of a second to prepare the first time (longer on a
@@ -430,7 +436,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
 
       <div className="stage-caption">
         <div className="cap-text">
-          <em key={`${fabric.id}-${trousers.id}`}>{cloth}</em>
+          <em key={`${fabric.id}-${trousers.id}-${ownVest ? vestC.id : ''}`}>{cloth}</em>
           <span>{caption}</span>
         </div>
         <div className="stage-picks">

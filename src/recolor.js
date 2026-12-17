@@ -279,6 +279,7 @@ function raw(set, key) {
     const restored = set === 'suits' ? closeSeeThrough(img) : null;
     const mask = pixels(b);
     if (!ghost) backdropToShadow(img, mask);
+    if (set === 'views') closeSlivers(img, mask);
     const w = img.width, h = img.height;
     // trousers share per pixel, 0..255
     const parts = new Uint8Array(w * h);
@@ -294,6 +295,57 @@ function raw(set, key) {
     const gLining = ghost || key === 'back_vest';
     return { w, h, img, mask, parts, restored, set, buttons: buttonsFor(set, key), gLining };
   });
+}
+
+/**
+ * A few view pictures have a see-through sliver inside the shirt (beside the sleeve's placket, in the waistcoat's
+ * picture from behind): a run of at most 6 see-through pixels across, with light shirt on both sides. It showed
+ * as a white line through the coloured shirt. Such a run is made opaque, its colour blended from the two sides,
+ * so it is shirt again. Only small see-through pieces (up to 250 pixels; the gaps between the arms and the body
+ * are thousands), in the shirt's rows.
+ */
+function closeSlivers(img, mask) {
+  const { width: w, height: h, data: d } = img;
+  const m = mask.data;
+  // the see-through pieces that are small (a gap between an arm and the body is far larger)
+  const small = new Uint8Array(w * h), seen = new Uint8Array(w * h);
+  const ya = Math.round(h * SHIRT_TOP), yb = Math.round(h * SHIRT_BOTTOM);
+  for (let p0 = ya * w; p0 < yb * w; p0++) {
+    if (seen[p0] || d[p0 * 4 + 3] >= 128) continue;
+    const piece = [p0], stack = [p0];
+    seen[p0] = 1;
+    while (stack.length) {
+      const p = stack.pop(), x = p % w;
+      for (const q of [p - w, p + w, x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1]) {
+        if (q < 0 || q >= w * h || seen[q] || d[q * 4 + 3] >= 128) continue;
+        seen[q] = 1; stack.push(q);
+        if (piece.length <= 250) piece.push(q);
+      }
+    }
+    if (piece.length <= 250) for (const p of piece) small[p] = 1;
+  }
+  const shirtish = (p) => {
+    const i = p * 4;
+    if (d[i + 3] < 200 || m[i] > 100 || m[i + 1] > 100) return false;
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    return mx >= 150 && mx - mn <= 0.1 * mx + 6;
+  };
+  for (let y = ya; y < yb; y++) {
+    for (let x = 1; x < w - 8; x++) {
+      const p = y * w + x;
+      if (!small[p] || !shirtish(p - 1)) continue;
+      let k = 0;
+      while (k < 7 && small[p + k]) k++;
+      if (k > 6 || !shirtish(p + k)) { x += k; continue; }
+      const a = (p - 1) * 4, b = (p + k) * 4;
+      for (let j = 0; j < k; j++) {
+        const t = (j + 1) / (k + 1), i = (p + j) * 4;
+        for (let c = 0; c < 3; c++) d[i + c] = Math.round(d[a + c] + (d[b + c] - d[a + c]) * t);
+        d[i + 3] = 255;
+      }
+      x += k;
+    }
+  }
 }
 
 /**
@@ -637,6 +689,48 @@ function shirtMap(data) {
     }
     for (const p of add) keep[p] = 1;
   }
+  // (in some pictures the cloth mask runs over a little of the shirt: the cuff showing under each sleeve from
+  // behind, a few pixels at the collar's end. Light, neutral "cloth" joined to the shirt within a few pixels, in
+  // the cuffs' band or at the collar, is shirt: far lighter than the mid-grey cloth, whose brightest folds stay
+  // below it. The shirt is painted after the cloth, so it covers them. The same for the collar's lit corner
+  // beside the backdrop, which the outline rule above left out.)
+  {
+    const c0 = Math.round(h * CUFF_TOP), c1 = Math.round(h * CUFF_BOTTOM), top = Math.round(h * 0.16);
+    for (let step = 0; step < 12; step++) {
+      const add = [];
+      for (let y = y0; y < y1; y++) {
+        const cuff = y >= c0 && y < c1;
+        if (cuff ? step >= 4 : y >= top) continue; // (a cuff is only a few pixels tall)
+        for (let x = 1; x < w - 1; x++) {
+          const p = y * w + x, i = p * 4;
+          if (keep[p] || m[i + 1] > 0 || d[i + 3] < 100) continue; // (the soft edge too)
+          if (!(keep[p - 1] || keep[p + 1] || keep[p - w] || keep[p + w])) continue;
+          const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+          if (mx < (cuff ? 118 : 170) || mx - mn > 0.12 * mx + 6) continue;
+          if (cuff) {
+            // (the sleeve's hem is just above the man's wrist: something not cloth a few pixels below)
+            let below = false;
+            for (let r = 1; r <= 5 && !below && y + r < h; r++) {
+              const j = (p + r * w) * 4;
+              below = m[j] <= 100 && d[j + 3] >= 200;
+            }
+            if (!below) continue;
+            // (and the cuff runs across the sleeve: most of its row nearby is as light; a light fleck of the
+            // sleeve's hem is not)
+            let run = 0;
+            for (let dx = -6; dx <= 6; dx++) {
+              const j = (p + dx) * 4, jx = Math.max(d[j], d[j + 1], d[j + 2]);
+              if (d[j + 3] >= 200 && jx >= 118 && jx - Math.min(d[j], d[j + 1], d[j + 2]) <= 0.12 * jx + 6) run++;
+            }
+            if (run < 9) continue;
+          }
+          add.push(p);
+        }
+      }
+      if (!add.length) break;
+      for (const p of add) keep[p] = 1;
+    }
+  }
   // (a cuff under the sleeve is only a few pixels tall: the grey of the sleeve's hem fringe and the cuff's own
   // shadow touching it are taken in, or the cuff shows speckled)
   {
@@ -661,13 +755,15 @@ function shirtMap(data) {
     if (!k && keep2[p]) {
       // half weight on the pixel just outside (the shirt's soft outline), if it is not cloth, tie or backdrop
       const i = p * 4;
-      if (d[i + 3] < 200 || m[i] > 100) continue;
+      if (d[i + 3] < 60 || m[i] > 100) continue;
       const x = p % w;
       // (on the tie's soft edge the shirt takes all of the share the tie leaves, two pixels out; a neutral
       // edge pixel, the shirt's own shading, is all shirt; anything else, skin, gets half)
       const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
       const touching = (p >= w && keep[p - w]) || (p + w < n && keep[p + w]) || (x > 0 && keep[p - 1]) || (x < w - 1 && keep[p + 1]);
-      if (m[i + 1] > 0) k = 255;
+      // (the shirt's soft outline against the backdrop, part see-through, is shirt: no light rim round it)
+      if (d[i + 3] < 200) { if (mx >= 95 && mx - mn <= 0.12 * mx + 6) k = 255; else continue; }
+      else if (m[i + 1] > 0) k = 255;
       else if (touching) k = mx >= 95 && mx - mn <= 0.12 * mx + 6 ? 255 : 110;
       else continue;
     } else if (!k) continue;
@@ -679,7 +775,7 @@ function shirtMap(data) {
   // (another model's layer may draw a sliver of its own shirt, a cuff, beside this one: it takes the colour too)
   const has = new Uint8Array(n);
   for (let p = 0; p < n; p++) if (w8[p]) has[p] = 1;
-  data.shirtMap = { w8, lum, white, near: grow(has, w, h, 4) };
+  data.shirtMap = { w8, lum, white, near: grow(has, w, h, 4), near2: grow(has, w, h, 2) };
   return data.shirtMap;
 }
 
@@ -881,61 +977,196 @@ let TIE_W = 1024;
  * `shirt` (optional, an option value from SHIRTS) colours the shirt; `color: null` keeps the photo's white.
  */
 /**
- * The buttons in their own finish: each button keeps the picture's own light on it (its rim, its highlight, the
- * dark thread holes), measured against the button's average, and takes the finish's colour, in linear light as
- * the cloth. Horn gets its soft streaks, metal a brighter, sharper highlight, pearl a faint play of colour.
- * Soft at the button's edge (about a pixel). 'Matching' buttons (no colour) are left as the cloth painted them.
+ * Another model's hands come with a sliver of their own cuff, and his wrist is not as wide as Model 1's: in the
+ * cuffs' band a few pixels can be left as holes (backdrop) or dark specks inside the cuff. A hole or speck with
+ * shirt just above it and on both sides in its row, or a pixel of the layer's with shirt just above and below it
+ * (its own cuff's shadow), takes the shirt around it (a little darker: the cuff's edge).
+ * "Shirt" is this picture's shirt and the pixels of the layer's cuff painted as shirt (`touched` 2), or, for the
+ * photo's own white, the layer's light neutral pixels beside this picture's shirt.
  */
-function paintButtons(o, data, finish) {
-  const { w, h, img, buttons } = data;
-  if (!buttons || !finish || !finish.color) return;
-  const io = img.data;
-  const base = lin3(finish.color);
-  const kind = finish.kind || 'plain';
-  // a metal's highlight: its own colour, lifted halfway to white (gold stays warm, silver cool)
-  const top = Math.max(...base);
-  const hl = base.map((c) => 0.5 * (0.92 * c) / top + 0.5 * 0.92);
-  const lumAt = (i) => 0.2126 * TO_LIN[io[i]] + 0.7152 * TO_LIN[io[i + 1]] + 0.0722 * TO_LIN[io[i + 2]];
-  for (const [bx, by, r] of buttons) {
-    const x0 = Math.max(0, Math.floor(bx - r - 2)), x1 = Math.min(w - 1, Math.ceil(bx + r + 2));
-    const y0 = Math.max(0, Math.floor(by - r - 2)), y1 = Math.min(h - 1, Math.ceil(by + r + 2));
-    // the button's own average brightness
-    let sum = 0, n = 0;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const d = Math.hypot(x - bx, y - by);
-      if (d <= r - 0.5) { sum += lumAt((y * w + x) * 4); n++; }
+function mendCuffs(o, data, touched, coloured) {
+  const { w, h } = data;
+  const { w8, near } = shirtMap(data);
+  const y0 = Math.round(h * CUFF_TOP), y1 = Math.round(h * CUFF_BOTTOM);
+  const isShirt = new Uint8Array(w * h);
+  for (let p = y0 * w; p < y1 * w; p++) {
+    if (w8[p] || touched[p] === 2) { isShirt[p] = 1; continue; }
+    if (coloured || !touched[p] || !near[p]) continue;
+    const i = p * 4, mx = Math.max(o[i], o[i + 1], o[i + 2]), mn = Math.min(o[i], o[i + 1], o[i + 2]);
+    if (o[i + 3] >= 200 && mx >= 140 && mx - mn <= 0.1 * mx + 6) isShirt[p] = 1;
+  }
+  for (let pass = 0; pass < 3; pass++) {
+    const fill = [];
+    for (let y = y0 + 3; y < y1; y++) {
+      for (let x = 6; x < w - 6; x++) {
+        const p = y * w + x, i = p * 4;
+        if (isShirt[p]) continue;
+        let up = false, dn = false, lf = false, rt = false;
+        for (let r = 1; r <= 3 && !up; r++) up = isShirt[p - r * w] === 1;
+        if (!up) continue;
+        const hole = o[i + 3] < 200 || Math.max(o[i], o[i + 1], o[i + 2]) < 70;
+        if (hole) {
+          for (let r = 1; r <= 6 && !lf; r++) lf = isShirt[p - r] === 1;
+          for (let r = 1; r <= 6 && !rt; r++) rt = isShirt[p + r] === 1;
+          if (!(lf && rt)) continue;
+        } else {
+          // (a streak of the layer's own cuff shadow, with shirt above and below it; skin, cloth: left alone)
+          if (touched[p] !== 1) continue;
+          for (let r = 1; r <= 3 && !dn; r++) dn = isShirt[p + r * w] === 1;
+          if (!dn) continue;
+        }
+        let r0 = 0, r1 = 0, r2 = 0, k = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const q = p + dy * w + dx;
+          if (isShirt[q]) { r0 += o[q * 4]; r1 += o[q * 4 + 1]; r2 += o[q * 4 + 2]; k++; }
+        }
+        if (k) fill.push(p, r0 / k, r1 / k, r2 / k);
+      }
     }
-    const mean = Math.max(1e-4, sum / Math.max(1, n));
+    if (!fill.length) break;
+    for (let f = 0; f < fill.length; f += 4) {
+      const p = fill[f], i = p * 4;
+      o[i] = fill[f + 1] * 0.9; o[i + 1] = fill[f + 2] * 0.9; o[i + 2] = fill[f + 3] * 0.9; o[i + 3] = 255;
+      isShirt[p] = 1;
+    }
+  }
+}
+
+/**
+ * The buttons in their own finish. The photo's buttons are small grey discs with a glassy streak or two; copying
+ * their light onto a colour made flat "stickers" with a bright crescent. So each button is drawn as a real one,
+ * lit as the cloth round it is lit (the median shade of a ring of cloth just outside it) from the upper left:
+ * a rounded rim, a slightly dished face, four thread holes with the cloth's thread crossing them (on buttons big
+ * enough to show them) and a soft contact shadow on the cloth below and to the right. Per finish:
+ *   horn:  irregular grain (darker streaks and warmer, lighter patches, each button its own), a soft gloss;
+ *   plain: a deeper gloss (black);
+ *   pearl: pale, soft shading, faint growth rings and a gentle play of colour, a darker edge;
+ *   metal: the light reflected (bright rim above, dark below), a fine turned texture, darker in the holes.
+ * The circle comes from buttons.json (centred on the photo's own outline by tools/find_buttons.py); its edge is
+ * soft over a pixel. 'Matching' buttons (no colour) are left as the cloth painted them.
+ */
+const BTN_LIGHT = (() => { const l = [-0.42, -0.58, 0.7]; const n = Math.hypot(...l); return l.map((v) => v / n); })();
+const BTN_HALF = (() => { const hh = [BTN_LIGHT[0], BTN_LIGHT[1], BTN_LIGHT[2] + 1]; const n = Math.hypot(...hh); return hh.map((v) => v / n); })();
+function hash2(x, y, seed) {
+  let n = (x * 374761393 + y * 668265263 + seed * 2246822519) | 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x, y, seed) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash2(xi, yi, seed), b = hash2(xi + 1, yi, seed), c = hash2(xi, yi + 1, seed), d = hash2(xi + 1, yi + 1, seed);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+/** The button's surface tilt at distance t (0 centre, 1 edge) from its centre: + faces outward, - inward. */
+function btnTilt(t) {
+  if (t < 0.68) return -0.18 * (t / 0.68);           // the dished face, deepest at the centre
+  if (t < 0.84) return -0.18 - 0.5 * ((t - 0.68) / 0.16); // up the inside of the rim
+  return 1.6 * ((t - 0.84) / 0.16) ** 1.3;             // over the rounded rim and down to the cloth
+}
+function paintButtons(o, data, finish, cloth) {
+  const { w, h, img, buttons, shade, mask } = data;
+  if (!buttons || !finish || !finish.color) return;
+  const kind = finish.kind || 'plain';
+  const base = lin3(finish.color);
+  const thread = lin3(cloth && cloth.color ? cloth.color : '#6f7177');
+  const m = mask.data;
+  const out = [0, 0, 0];
+  for (const [bx, by, r] of buttons) {
+    const seed = (Math.round(bx) * 31 + Math.round(by) * 17) | 0;
+    // the light falling on this button: the cloth's own shade just around it
+    const ringS = [];
+    for (let k = 0; k < 48; k++) {
+      const an = (k / 48) * Math.PI * 2;
+      for (const rr of [r + 2.5, r + 4]) {
+        const x = Math.round(bx + rr * Math.cos(an)), y = Math.round(by + rr * Math.sin(an));
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const p = y * w + x;
+        if (m[p * 4] > 127) ringS.push(shade[p]);
+      }
+    }
+    ringS.sort((p, q) => p - q);
+    const L = ringS.length ? Math.min(1.25, Math.max(0.45, ringS[ringS.length >> 1])) : 1;
+    const holes = r >= 6.5;
+    const hOff = 0.18 * r, hR = Math.max(0.6, 0.085 * r);
+    const grainAng = hash2(seed, 7, 3) * Math.PI;
+    const gc = Math.cos(grainAng), gs = Math.sin(grainAng);
+    const R = r + 3;
+    const x0 = Math.max(0, Math.floor(bx - R)), x1 = Math.min(w - 1, Math.ceil(bx + R));
+    const y0 = Math.max(0, Math.floor(by - R)), y1 = Math.min(h - 1, Math.ceil(by + R));
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
-        const d = Math.hypot(x - bx, y - by);
-        const a = Math.min(1, Math.max(0, r + 0.6 - d));
-        if (a <= 0) continue;
+        const dx = x - bx, dy = y - by;
+        const d = Math.hypot(dx, dy);
         const i = (y * w + x) * 4;
-        const rel = lumAt(i) / mean; // 1 = the button's average light
-        let s = Math.min(2.4, Math.max(0.3, Math.pow(rel, 0.6)));
+        const a = Math.min(1, Math.max(0, r + 0.5 - d));
+        if (a < 1) {
+          // contact shadow on the cloth: a soft crescent below and to the right
+          const sd = Math.hypot(dx - 0.14 * r, dy - 0.2 * r) - r;
+          if (sd > -1 && sd < 2.6 && m[i] > 60) {
+            const k = (1 - a) * 0.38 * Math.max(0, 1 - Math.max(0, sd) / 2.6);
+            o[i] *= 1 - k; o[i + 1] *= 1 - k; o[i + 2] *= 1 - k;
+          }
+        }
+        if (a <= 0) continue;
+        const t = Math.min(1, d / r);
+        const ux = d > 1e-3 ? dx / d : 0, uy = d > 1e-3 ? dy / d : 0;
+        const tl = btnTilt(t);
+        let nx = tl * ux, ny = tl * uy, nz = 1;
+        const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
+        const dif = Math.max(0, nx * BTN_LIGHT[0] + ny * BTN_LIGHT[1] + nz * BTN_LIGHT[2]) / BTN_LIGHT[2];
+        const nh = Math.max(0, nx * BTN_HALF[0] + ny * BTN_HALF[1] + nz * BTN_HALF[2]);
         let c0 = base[0], c1 = base[1], c2 = base[2];
-        if (kind === 'horn') {
-          // soft, slightly wavy streaks across the button
-          const t = Math.sin((x - bx) * 0.9 + (y - by) * 0.35 + Math.sin((y - by) * 0.8) * 1.6);
-          const k = 1 + 0.22 * t;
-          c0 *= k; c1 *= k; c2 *= k;
-        } else if (kind === 'pearl') {
-          const ang = Math.atan2(y - by, x - bx) + d * 0.5;
-          c0 *= 1 + 0.04 * Math.sin(ang); c1 *= 1 + 0.04 * Math.sin(ang + 2.1); c2 *= 1 + 0.05 * Math.sin(ang + 4.2);
-          s = 0.75 + 0.25 * s; // pearl is pale and soft: its shading is gentle
-        } else if (kind === 'metal') {
-          s = Math.pow(s, 1.5); // more contrast, darker hollows
+        let v0, v1, v2;
+        if (kind === 'metal') {
+          // reflected light: bright where the surface faces the light, dark where it turns away
+          const f = nx * BTN_LIGHT[0] + ny * BTN_LIGHT[1];
+          let e = 0.62 + 1.1 * f + 0.06 * Math.sin(d * 2.6); // fine turned rings on the face
+          e = Math.max(0.16, e);
+          const sp = Math.pow(nh, 60) * 1.4;
+          v0 = (c0 * e + sp * (0.55 * c0 / base[1] + 0.45) * 0.9) * L;
+          v1 = (c1 * e + sp * 0.9) * L;
+          v2 = (c2 * e + sp * (0.55 * c2 / base[1] + 0.45) * 0.9) * L;
+        } else {
+          if (kind === 'horn') {
+            // grain: long irregular streaks along the button's own direction, and broad mottling
+            const gx = (dx * gc + dy * gs), gy = (-dx * gs + dy * gc);
+            const n1 = vnoise(gx * 0.35, gy * 1.6, seed), n2 = vnoise(gx * 0.18 + 5, gy * 0.5, seed + 1);
+            const k = 0.62 + 0.55 * n1 * n1 + 0.45 * n2;
+            const warm = Math.max(0, n2 - 0.55) * 0.9; // amber where the horn is thin
+            c0 *= k * (1 + 0.5 * warm); c1 *= k * (1 + 0.15 * warm); c2 *= k * (1 - 0.2 * warm);
+          } else if (kind === 'pearl') {
+            const ring = 0.5 + 0.5 * Math.sin(d * 3.1 + vnoise(dx * 0.5, dy * 0.5, seed) * 4);
+            const ang = Math.atan2(dy, dx) * 2 + d * 0.7;
+            c0 *= 0.95 + 0.04 * ring + 0.035 * Math.sin(ang);
+            c1 *= 0.95 + 0.04 * ring + 0.03 * Math.sin(ang + 2.1);
+            c2 *= 0.96 + 0.04 * ring + 0.045 * Math.sin(ang + 4.2);
+            const edge = t > 0.86 ? 1 - 0.18 * (t - 0.86) / 0.14 : 1; // a darker, greyer edge
+            c0 *= edge; c1 *= edge; c2 *= edge;
+          }
+          const soft = kind === 'pearl' ? 0.55 : 0.35;
+          const lit = (soft + (1 - soft) * dif) * L;
+          const gloss = (kind === 'pearl' ? 0.05 : kind === 'horn' ? 0.07 : 0.1) * Math.pow(nh, kind === 'pearl' ? 12 : 40) * L;
+          v0 = c0 * lit + gloss; v1 = c1 * lit + gloss; v2 = c2 * lit + gloss;
         }
-        let v0 = c0 * s, v1 = c1 * s, v2 = c2 * s;
-        if (kind === 'metal' && rel > 1.15) {
-          // a polished highlight
-          const g = Math.min(1, (rel - 1.15) * 0.9);
-          v0 += (hl[0] - v0) * g; v1 += (hl[1] - v1) * g; v2 += (hl[2] - v2) * g;
+        if (holes) {
+          // four thread holes, the thread crossing them in the cloth's colour
+          const hx = Math.abs(dx), hy = Math.abs(dy);
+          const dh = Math.hypot(hx - hOff, hy - hOff);
+          const onX = Math.min(Math.abs(dx - dy), Math.abs(dx + dy)) / Math.SQRT2;
+          const thr = Math.max(0, Math.min(1, 0.65 - onX)) * (Math.max(hx, hy) < hOff + 0.1 ? 1 : 0);
+          const hole = Math.max(0, Math.min(1, hR + 0.5 - dh));
+          const dark = kind === 'metal' ? 0.25 : 0.35;
+          if (hole > 0) { const k = 1 - hole * (1 - dark); v0 *= k; v1 *= k; v2 *= k; }
+          if (thr > 0) {
+            const tlit = 0.7 * L, q = thr * 0.7;
+            v0 += (thread[0] * tlit - v0) * q; v1 += (thread[1] * tlit - v1) * q; v2 += (thread[2] * tlit - v2) * q;
+          }
         }
-        o[i] += (toSrgb(v0) - o[i]) * a;
-        o[i + 1] += (toSrgb(v1) - o[i + 1]) * a;
-        o[i + 2] += (toSrgb(v2) - o[i + 2]) * a;
+        out[0] = toSrgb(v0); out[1] = toSrgb(v1); out[2] = toSrgb(v2);
+        o[i] += (out[0] - o[i]) * a;
+        o[i + 1] += (out[1] - o[i + 1]) * a;
+        o[i + 2] += (out[2] - o[i + 2]) * a;
       }
     }
   }
@@ -950,10 +1181,11 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
   const o = out.data;
   const m = mask.data;
   const sh = shirt && shirt.color ? shirtMap(data) : null;
-  const touched = sh && person ? new Uint8Array(w * h) : null; // pixels the other model's layer has drawn
+  const touched = person ? new Uint8Array(w * h) : null; // pixels the other model's layer has drawn
   if (person) {
     const { idx, reg, wgt, px } = person;
     const cuff0 = Math.round(h * CUFF_TOP), cuff1 = Math.round(h * CUFF_BOTTOM);
+    const { near: cuffNear, w8: sw8 } = shirtMap(data); // (cuffNear: within 4 px of this picture's shirt)
     for (let k = 0; k < idx.length; k++) {
       const p = idx[k];
       const f = fit[reg[k]];
@@ -992,8 +1224,19 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
       const z = wgt[k];
       if (px[j + 3] < 128 && y >= cuff0 && y < cuff1) {
         // under a cuff, where this picture's wrist is wider than the layer's: the cuff runs on (a light grey,
-        // given the shirt's colour below) rather than a hole through the man
+        // given the shirt's colour below) rather than a hole through the man. The cuff is under the jacket's
+        // sleeve, or (jacket off) the shirt's own sleeve ends there.
         let near = false;
+        if (cuffNear[y * w + x]) {
+          // (jacket off: only a hole inside the cuff, with this picture's shirt just above it and on both sides
+          // in its row; beside a narrower wrist the backdrop shows, as it should)
+          const at = (xx, yy) => xx >= 0 && xx < w && yy >= 0 && sw8[yy * w + xx] > 0;
+          let up = false, lf = false, rt = false;
+          for (let r = 1; r <= 3 && !up; r++) up = at(x, y - r);
+          for (let r = 1; r <= 6 && !lf; r++) lf = at(x - r, y);
+          for (let r = 1; r <= 6 && !rt; r++) rt = at(x + r, y);
+          near = up && lf && rt;
+        }
         for (let r = 1; r <= 4 && !near; r++) {
           const up = y >= r ? i - r * w * 4 : i, lf = x >= r ? i - r * 4 : i, rt = x + r < w ? i + r * 4 : i;
           near = m[up] > 127 || m[lf] > 127 || m[rt] > 127;
@@ -1051,15 +1294,22 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
   if (sh) {
     // the shirt: its colour times its own shading (in linear light, as the cloth), soft at its outline
     const sc = lin3(shirt.color);
-    const { w8, lum, white, near } = sh;
+    const { w8, lum, white, near, near2 } = sh;
+    const cuffA = Math.round(h * CUFF_TOP) * w, cuffB = Math.round(h * CUFF_BOTTOM) * w; // the cuffs' band
     for (let p = 0, i = 0; p < w * h; p++, i += 4) {
       if (touched && touched[p]) {
         // the layer's own shirt (light, neutral, opaque), next to this picture's shirt
+        // (also the light, slightly warm rim of the layer's cuff, and its shadowed lower edge (neutral, or in the
+        // cuffs' band very dark or a warm grey): the shirt's shading, not specks of another shirt; skin is warmer)
         if (!near[p] || o[i + 3] < 200) continue;
         const mx = Math.max(o[i], o[i + 1], o[i + 2]), mn = Math.min(o[i], o[i + 1], o[i + 2]);
-        if (mx < 140 || mx - mn > 0.1 * mx + 6) continue;
+        const shirtLike = (mx >= 140 && mx - mn <= 0.1 * mx + 6) || (mx >= 185 && mx - mn <= 0.17 * mx) ||
+          (near2[p] && (mx - mn <= 0.1 * mx + 5 ||
+            (p >= cuffA && p < cuffB && (mx < 60 || (mx >= 75 && mx - mn <= 0.26 * mx)))));
+        if (!shirtLike) continue;
         const l = Math.min(1.06, (0.2126 * TO_LIN[o[i]] + 0.7152 * TO_LIN[o[i + 1]] + 0.0722 * TO_LIN[o[i + 2]]) / white);
         for (let c = 0; c < 3; c++) o[i + c] = toSrgb(sc[c] * l);
+        touched[p] = 2; // (now shirt)
         continue;
       }
       if (!w8[p]) continue;
@@ -1073,6 +1323,7 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
       for (let c = 0; c < 3; c++) o[i + c] += (toSrgb(sc[c] * l) - o[i + c]) * z;
     }
   }
-  paintButtons(o, data, button);
+  if (person) mendCuffs(o, data, touched, !!sh);
+  paintButtons(o, data, button, fabric);
   canvas.getContext('2d').putImageData(out, 0, 0);
 }

@@ -109,6 +109,15 @@ builds the images with AI.
   the cloth become cloth; the tie's red fringe (within 5 px) is split into its tie share and a neutral rest
   (the shirt colour), so a navy or black tie has no red or pink rim.
 - Colour chips (`.dot` in `styles.css`) are flat cloth swatches with a faint weave, no gloss.
+- From behind (and wherever the masks slip): the cloth mask of the back jacket pictures covers the shirt cuff
+  under each sleeve and a few pixels at the collar's end; `shirtMap` takes light neutral "cloth" joined to the
+  shirt as shirt (cuffs' band: a few px above something not cloth, across most of the row; collar: above 16% of
+  the height, very light). The shirt's soft outline against the backdrop is painted too (no light rim).
+  `closeSlivers` (view pictures): small see-through pieces (<= 250 px, at most 6 px across) inside the shirt
+  (beside the sleeve placket in `back_vest`) are made opaque. `mendCuffs` (another model): his hand layer brings
+  a sliver of his own cuff; its light rim and shadowed edge take the shirt colour, and holes or specks inside the
+  cuff with shirt above and on both sides (or above and below) take the shirt around them; a hole under a cuff
+  is filled only inside the cuff, never beside a narrower wrist.
 - `closeSeeThrough` (jacket pictures only): the collar's left half and the left cuff that `process_model.py`
   made see-through are made opaque again and filled from the shirt around them (the browser keeps no colour
   under a transparent pixel). Each see-through piece is flooded whole (a piece cut short left backdrop specks
@@ -126,7 +135,14 @@ builds the images with AI.
   positions plus a local search for a dark disc; from behind, the four-button sleeve stacks and the trousers' back
   pocket buttons; the waistcoats' buttons (on the model and alone; the most evenly spaced row). Run it again
   after a picture changes (`--only views,ghost_vest` for just the waistcoats).
-- Painted as the finish colour times the button's own shading (horn streaks, pearl's play of colour, a metal highlight).
+- Drawn as real buttons, not from the photo's grey discs (copying their glassy streaks made flat "stickers" with a
+  bright crescent): lit like the cloth around each one (median shade of a ring just outside) from the upper left,
+  a rounded rim, a slightly dished face, four thread holes with the cloth's thread crossing (r >= 6.5 px) and a
+  soft contact shadow below right. Horn: irregular grain, each button its own; black: a deeper gloss; pearl: pale,
+  faint growth rings and play of colour, a greyer edge; gold / silver: reflected light (bright rim above, dark below)
+  and fine turned rings. Gold is an antique gilt (`#a98a52`), pearl `#d9d3c8`, silver `#9ea2a8`.
+- Each circle is fitted to the photo's own button outline by `refine` in `find_buttons.py` (the circle with cloth
+  just outside and the darkest rim just inside, half-pixel steps; a stack of sleeve buttons gets one size).
 - Not painted: the on-model back and no-jacket trouser pictures (no list for them), the on-model sleeve buttons (the
   detector found only the cuff corner there) and the garment front's edge-on sleeve buttons.
 

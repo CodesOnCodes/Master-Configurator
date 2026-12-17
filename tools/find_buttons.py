@@ -82,6 +82,38 @@ def radius(lum, y, x, rmin, rmax, span=16):
     return float(rmax), float(bgv - c)
 
 
+def refine(lum, x, y, r, fixed=False):
+    """Centre and size the circle on the button's own outline: the circle whose outside (a pixel and a half
+    out) is lightest against its inside (just within the rim, where a button is darkest), taken as the median
+    round the circle so a lapel edge or a highlight on one side does not pull it, and whose outside is as light
+    as the cloth around (not a darker rim of the same button). Half-pixel steps."""
+    ang = np.linspace(0, 2 * np.pi, 64, endpoint=False)
+    ca, sa = np.cos(ang), np.sin(ang)
+    reach = max(2.0, (0.5 if fixed else 0.35) * r)
+    best = (-1e9, x, y, r)
+    m = int(1.6 * r + reach + 8)
+    ox, oy = int(x) - m, int(y) - m
+    patch = np.ascontiguousarray(lum[max(0, oy):oy + 2 * m + 1, max(0, ox):ox + 2 * m + 1], dtype=np.float64)
+    ox, oy = max(0, ox), max(0, oy)
+    rs = np.arange(r - 1.5, r + 0.51, 0.5) if fixed else np.arange(max(3.0, r - 0.3 * r), r + 0.45 * r + 0.01, 0.5)
+    ds = np.arange(-reach, reach + 0.01, 0.5)
+    R, DY, DX = [g.ravel()[:, None] for g in np.meshgrid(rs, ds, ds, indexing="ij")]
+    cx, cy = x + DX - ox, y + DY - oy
+    def ring_at(k):
+        return ndi.map_coordinates(patch, [(cy + (R + k) * sa).ravel(), (cx + (R + k) * ca).ravel()],
+                                   order=1, mode="nearest").reshape(R.shape[0], -1)
+    # (outside the circle must be cloth: a circle inside a button's dark rim sees rim, not cloth, beyond it)
+    yy, xx = np.mgrid[-m:m + 1, -m:m + 1]
+    dd = np.hypot(yy - (y - oy - m), xx - (x - ox - m))
+    far = patch[(dd > r + 4) & (dd < r + 7)] if patch.shape == yy.shape else patch
+    cloth = np.median(far)
+    out = ring_at(1.5)
+    v = np.median(out - ring_at(-1.0), axis=1) - 0.5 * np.abs(np.median(out, axis=1) - cloth)
+    j = int(np.argmax(v))
+    best = (v[j], x + DX[j, 0], y + DY[j, 0], R[j, 0])
+    return [round(float(best[1]), 1), round(float(best[2]), 1), round(float(best[3]), 1)]
+
+
 def picture(path):
     a = np.asarray(Image.open(path).convert("RGBA")).astype(np.float32)
     lum = a[..., :3].mean(2)
@@ -265,6 +297,24 @@ def main():
         if args.only and name not in args.only.split(","):
             continue
         found = fn()
+        for k, bs in found.items():  # every circle re-centred on its button's own outline
+            _, lum = picture(folder / f"{k}.webp")
+            found[k] = [refine(lum, x, y, r) for x, y, r in bs]
+        if name in ("suits", "ghost"):
+            # every jacket's front buttons are about one size, and the pictures are lined up: the set's median
+            # size (within -1.5 / +0.5 px), then each centre searched again with it (a fit alone can settle inside
+            # a button's lit rim)
+            rr = float(np.median([b[2] for bs in found.values() for b in bs]))
+            for k, bs in found.items():
+                _, lum = picture(folder / f"{k}.webp")
+                found[k] = [refine(lum, x, y, rr, fixed=True) for x, y, _ in bs]
+        for k, bs in found.items():
+            # a stack of sleeve buttons is one size (they overlap, which fools the fit of each alone)
+            for b in found[k]:
+                stack = [c for c in found[k] if abs(c[0] - b[0]) < 25 and abs(c[1] - b[1]) < 70]
+                if len(stack) >= 3:
+                    b.append(float(np.median([c[2] for c in stack])))
+            found[k] = [[b[0], b[1], round(b[3], 1)] if len(b) > 3 else b for b in found[k]]
         (folder / "buttons.json").write_text(json.dumps(found, separators=(",", ":")).replace("],\"", "],\n\""))
         counts = {k: len(v) for k, v in found.items()}
         print(f"{name}: {len(found)} pictures, buttons per picture: {sorted(set(counts.values()))}")

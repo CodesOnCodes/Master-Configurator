@@ -139,9 +139,9 @@ export const OPTIONS = {
       v('horn', 'Dark horn', { color: '#3a2a21', kind: 'horn' }),
       v('lighthorn', 'Light horn', { color: '#9b7a57', kind: 'horn' }),
       v('black', 'Black', { color: '#1b1b1e', kind: 'plain' }),
-      v('pearl', 'Mother of pearl', { color: '#e4dfd5', kind: 'pearl' }),
-      v('gold', 'Gold', { color: '#b38d47', kind: 'metal' }),
-      v('silver', 'Silver', { color: '#a4a7ad', kind: 'metal' }),
+      v('pearl', 'Mother of pearl', { color: '#d9d3c8', kind: 'pearl' }),
+      v('gold', 'Gold', { color: '#a98a52', kind: 'metal' }),
+      v('silver', 'Silver', { color: '#9ea2a8', kind: 'metal' }),
     ],
   },
   lapel: {

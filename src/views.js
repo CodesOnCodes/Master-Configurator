@@ -8,7 +8,9 @@ import { hasPicture, loadDressed, loadVariant } from './recolor.js';
 
 const reports = import.meta.glob('./assets/views/report.json', { eager: true, import: 'default' });
 const fits = import.meta.glob('./assets/views/fit.json', { eager: true, import: 'default' });
+const adjusterFiles = import.meta.glob('./assets/views/adjusters.json', { eager: true, import: 'default' });
 const report = Object.values(reports)[0] ?? {};
+const adjusters = Object.values(adjusterFiles)[0] ?? {};
 const fit = Object.values(fits)[0] ?? {};
 const layout = report._layout ?? {};
 
@@ -17,6 +19,18 @@ const backTrousers = (c) => `back_trousers__${c.fit}_${c.cuffs}_${c.backPockets}
 const backJacket = (c) => `back_jacket__${c.vent}`;
 const vestFront = (c) => `front_vest__${c.vestStyle}_${c.vestButtons}_${c.vestLapel}_${c.vestBottom}`;
 const VEST_BACK = 'back_vest';
+
+/**
+ * Side adjusters instead of belt loops (tools/process_adjusters.py): the band round the waist that the page lays
+ * onto the picture it shows (`loadDressed`'s `band`), per side and fit; null with belt loops or without pictures.
+ */
+const bandFor = (c, side) => {
+  if (c.waistband !== 'adjusters') return null;
+  const key = `${side}_adjusters__${c.fit}`;
+  const r = adjusters[key];
+  if (!r || !hasPicture('views', key)) return null;
+  return { set: 'views', key, y0: r.band[0], y1: r.band[1], x: r.x, bottom: r.bottom };
+};
 
 /** Which views have pictures. */
 export const HAS_BACK = hasPicture('views', 'back_jacket__none');
@@ -35,13 +49,20 @@ export function pictureFor(config, variantKey, side, jacket) {
       // the waistcoat from behind (its satin back in the lining's colour: `lining`), legs as ordered
       const legs = backTrousers(config);
       const plain = config.fit === 'regular' && config.cuffs === 'no' && config.backPockets === 'jetted';
-      if (plain || !hasPicture('views', legs) || layout.back_belt_bottom == null) {
+      const band = bandFor(config, 'back');
+      const own = !plain && hasPicture('views', legs) && layout.back_belt_bottom != null;
+      if (!own && !band) {
         return { key: VEST_BACK, fitKey: VEST_BACK, lining: true, load: () => loadVariant(VEST_BACK, 'views') };
       }
-      return { key: `${VEST_BACK}+${legs}`, fitKey: VEST_BACK, lining: true, load: () => loadDressed({ set: 'views', key: VEST_BACK }, legs, layout.back_belt_bottom) };
+      return {
+        key: `${VEST_BACK}+${own ? legs : ''}+${band?.key ?? ''}`, fitKey: VEST_BACK, lining: true,
+        load: () => loadDressed({ set: 'views', key: VEST_BACK }, own ? legs : null, layout.back_belt_bottom, null, band),
+      };
     }
     if (!jacket && hasPicture('views', backTrousers(config))) {
       const k = backTrousers(config);
+      const band = bandFor(config, 'back');
+      if (band) return { key: `${k}+${band.key}`, fitKey: k, load: () => loadDressed({ set: 'views', key: k }, null, null, null, band) };
       return { key: k, fitKey: k, load: () => loadVariant(k, 'views') };
     }
     const j = hasPicture('views', backJacket(config)) ? backJacket(config) : 'back_jacket__none';
@@ -55,24 +76,27 @@ export function pictureFor(config, variantKey, side, jacket) {
   const legs = frontTrousers(config);
   const plain = config.fit === 'regular' && config.pleats === 'none' && config.cuffs === 'no';
   const ownLegs = !plain && hasPicture('views', legs) && layout.front_belt_bottom != null;
+  const band = bandFor(config, 'front');
+  const bandId = band ? `+${band.key}` : '';
   if (!jacket && vest) {
     // the waistcoat with the jacket off: its own picture, legs as ordered
     const k = vestFront(config);
-    if (!ownLegs) return { key: k, fitKey: k, load: () => loadVariant(k, 'views') };
-    return { key: `${k}+${legs}`, fitKey: k, load: () => loadDressed({ set: 'views', key: k }, legs, layout.front_belt_bottom) };
+    if (!ownLegs && !band) return { key: k, fitKey: k, load: () => loadVariant(k, 'views') };
+    return { key: `${k}+${ownLegs ? legs : ''}${bandId}`, fitKey: k, load: () => loadDressed({ set: 'views', key: k }, ownLegs ? legs : null, layout.front_belt_bottom, null, band) };
   }
   if (!jacket && HAS_NO_JACKET && hasPicture('views', legs)) {
+    if (band) return { key: `${legs}${bandId}`, fitKey: legs, load: () => loadDressed({ set: 'views', key: legs }, null, null, null, band) };
     return { key: legs, fitKey: legs, load: () => loadVariant(legs, 'views') };
   }
   const vk = vest ? vestFront(config) : null;
-  if (!ownLegs && !vk) {
+  if (!ownLegs && !vk && !band) {
     return { key: variantKey, fitKey: variantKey, load: () => loadVariant(variantKey) };
   }
-  // the jacket picture with the ordered legs and / or the waistcoat in its opening
+  // the jacket picture with the ordered legs, the waistcoat in its opening and / or the side adjusters
   return {
-    key: `${variantKey}+${ownLegs ? legs : ''}+${vk ?? ''}`,
+    key: `${variantKey}+${ownLegs ? legs : ''}+${vk ?? ''}${bandId}`,
     fitKey: variantKey,
-    load: () => loadDressed({ set: 'suits', key: variantKey }, ownLegs ? legs : null, layout.front_belt_bottom, vk),
+    load: () => loadDressed({ set: 'suits', key: variantKey }, ownLegs ? legs : null, layout.front_belt_bottom, vk, band),
   };
 }
 

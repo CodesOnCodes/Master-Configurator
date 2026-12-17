@@ -16,7 +16,8 @@
     "people": "python3 -I tools/process_people.py",
     "views": "python3 -I tools/process_views.py",
     "back-people": "python3 -I tools/process_back_people.py",
-    "vests": "python3 -I tools/process_vests.py"
+    "vests": "python3 -I tools/process_vests.py",
+    "adjusters": "python3 -I tools/process_adjusters.py"
   },
   "dependencies": {
     "react": "^18.3.1",

@@ -106,7 +106,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
   const caption = !jacketOn && vest && (focus === 'waistcoat' || shownSide === 'back')
     ? vestCaption
     : !jacketOn
-    ? [`${label('fit')} trousers`, label('pleats').toLowerCase(), label('cuffs').toLowerCase(), shownSide === 'back' ? `${label('backPockets').toLowerCase()} back pockets` : null]
+    ? [`${label('fit')} trousers`, label('pleats').toLowerCase(), config.waistband === 'adjusters' ? 'side adjusters' : null, label('cuffs').toLowerCase(), shownSide === 'back' ? `${label('backPockets').toLowerCase()} back pockets` : null]
         .filter(Boolean)
         .join(' · ')
     : shownSide === 'back'
@@ -127,7 +127,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     if (config.vent !== was.vent) { setSide('back'); setJacket(true); }
     else if (config.backPockets !== was.backPockets) { setSide('back'); setJacket(false); }
     else if (config.pleats !== was.pleats) { setSide('front'); setJacket(false); }
-    else if (config.fit !== was.fit || config.cuffs !== was.cuffs) setJacket(false);
+    else if (config.fit !== was.fit || config.cuffs !== was.cuffs || config.waistband !== was.waistband) setJacket(false);
     else if (['vest', 'vestFabric', 'vestStyle', 'vestButtons', 'vestLapel', 'vestBottom'].some((k) => config[k] !== was[k])) { setSide('front'); setJacket(false); }
   }, [config]);
 

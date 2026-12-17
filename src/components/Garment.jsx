@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FABRICS, LININGS, OPTIONS, findValue, formatPrice, priceBreakdown, trouserCloth, twoCloths, vestCloth } from '../config.js';
-import { paint, loadVariant } from '../recolor.js';
+import { paint, loadDressed, loadVariant } from '../recolor.js';
 import { GHOST_VARIANTS, resolveVariant } from '../variants.js';
 import layout from '../assets/ghost_report.json';
 import { swatchBackground } from '../swatch.js';
@@ -30,6 +30,17 @@ function crops(geo) {
 const BACKS = new Set(Object.keys(import.meta.glob('../assets/ghost/back/*.webp')).map((p) => p.split('/').pop().replace('.webp', '')));
 const backKeys = (c) => ({ jacket: `jacket__${c.vent}`, trousers: `trousers__${c.fit}_${c.cuffs}_${c.backPockets}` });
 const HAS_BACK = (c) => { const k = backKeys(c); return BACKS.has(k.jacket) && BACKS.has(k.trousers); };
+// side adjusters (tools/process_adjusters.py): from the front the whole trousers half, from behind the waistband band
+const ADJ = Object.values(import.meta.glob('../assets/ghost/adjusters/report.json', { eager: true, import: 'default' }))[0] ?? null;
+const adjBand = (c, back) => {
+  if (c.waistband !== 'adjusters' || !ADJ) return null;
+  const key = back ? `back__${c.fit}` : 'front';
+  const r = ADJ.pictures[key];
+  if (!r) return null;
+  return back
+    ? { set: 'ghost/adjusters', key, y0: r.band[0], y1: r.band[1], x: r.x }
+    : { set: 'ghost/adjusters', key, y0: 0, y1: ADJ.height - 1, x: [ADJ.split, ADJ.width - 1] };
+};
 // the waistcoat on its own (tools/process_vests.py): sized against the jacket, so all three share one scale
 const VESTS = new Set(Object.keys(import.meta.glob('../assets/ghost/vest/*.webp')).map((p) => p.split('/').pop().replace('.webp', '')));
 const vestKey = (c, back) => (back ? 'back' : `front__${c.vestStyle}_${c.vestButtons}_${c.vestLapel}_${c.vestBottom}`);
@@ -136,7 +147,10 @@ export default function Garment({ config, onChange, onClose }) {
       ? [['jacket', bk.jacket, 'ghost/back'], ['trousers', bk.trousers, 'ghost/back']]
       : [['both', variant.key, 'ghost']];
     if (vest) want.push(['waistcoat', vestKey(config, back), 'ghost/vest']);
-    Promise.all(want.map(([, key, set]) => loadVariant(key, set))).then((all) => {
+    const band = adjBand(config, back);
+    const load = ([id, key, set]) =>
+      band && id === (back ? 'trousers' : 'both') ? loadDressed({ set, key }, null, null, null, band) : loadVariant(key, set);
+    Promise.all(want.map(load)).then((all) => {
       if (!alive) return;
       const g = {};
       const canvasOf = {};
@@ -176,7 +190,7 @@ export default function Garment({ config, onChange, onClose }) {
     return () => {
       alive = false;
     };
-  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', vest ? vestKey(config, back) : '', fabric, trousers, vestC, lining, button]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', vest ? vestKey(config, back) : '', config.waistband, config.fit, fabric, trousers, vestC, lining, button]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dialog behaviour: Escape closes, page behind does not scroll, focus starts on the close button.
   const close = () => {
@@ -328,7 +342,7 @@ export default function Garment({ config, onChange, onClose }) {
           x: geo.trousers.cx + 0.12 * (geo.trousers.r - geo.trousers.l),
           y: geo.trousers.t + 0.3 * (geo.trousers.b - geo.trousers.t),
           title: split ? `Trousers in ${trousers.label}` : 'Matching trousers',
-          body: `${label('fit')} fit · ${label('pleats').toLowerCase()} · ${label('backPockets').toLowerCase()} back pockets · ${label('cuffs').toLowerCase()}`,
+          body: `${label('fit')} fit · ${label('pleats').toLowerCase()} · ${label('waistband').toLowerCase()} · ${label('backPockets').toLowerCase()} back pockets · ${label('cuffs').toLowerCase()}`,
         },
       ].filter(Boolean);
   // the lining shows only from the front, the vent and back pockets only from behind

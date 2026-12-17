@@ -183,6 +183,8 @@ export const OPTIONS = {
     values: [v('jetted', 'Jetted'), v('flap', 'Flap')],
   },
   cuffs: { label: 'Hems', type: 'choice', default: 'no', preview: true, values: [v('no', 'Plain hem'), v('yes', 'Cuffed')] },
+  // side adjusters: a buckled tab on each side of the waistband, worn without a belt (tools/process_adjusters.py)
+  waistband: { label: 'Waistband', type: 'choice', default: 'loops', preview: true, values: [v('loops', 'Belt loops'), v('adjusters', 'Side adjusters')] },
   vest: {
     label: 'Waistcoat',
     type: 'choice',
@@ -258,7 +260,7 @@ export const STEPS = [
   { id: 'fabric', label: 'Fabric', options: ['fabric'], note: 'The trousers can be cut from a different cloth in the Trousers step.' },
   { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'buttonFinish', 'lapel', 'lapelWidth', 'lining', 'vent'], note: 'Vents are at the back of the jacket: choosing one turns the model round (Front / Back above the picture).' },
   { id: 'styling', label: 'Shirt & tie', options: ['shirt', 'tie'] },
-  { id: 'trousers', label: 'Trousers', options: ['trouserFabric', 'fit', 'pleats', 'backPockets', 'cuffs'], note: `A second cloth adds a ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, and the dearer cloth's surcharge applies (demo prices). The model shows the trousers with the jacket off; the Jacket and Back buttons above the picture show them under the jacket and from behind.` },
+  { id: 'trousers', label: 'Trousers', options: ['trouserFabric', 'fit', 'pleats', 'waistband', 'backPockets', 'cuffs'], note: `A second cloth adds a ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, and the dearer cloth's surcharge applies (demo prices). The model shows the trousers with the jacket off; the Jacket and Back buttons above the picture show them under the jacket and from behind.` },
   { id: 'waistcoat', label: 'Waistcoat', options: ['vest', 'vestFabric', 'vestStyle', 'vestButtons', 'vestLapel', 'vestBottom'], note: `Cut from the jacket's cloth unless you choose another (a further ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, demo price), with a satin back in the lining's colour. The model shows it with the jacket off; the Jacket button above the picture puts the jacket on over it.` },
   { id: 'size', label: 'Size', options: ['jacketSize', 'jacketLength', 'waist', 'trouserLength'] },
   { id: 'review', label: 'Review', options: [] },
@@ -363,7 +365,7 @@ export function buildOrderSpec(config) {
     fabric: name('fabric'),
     trouserFabric: trouserCloth(config).label,
     jacket: { style: name('style'), buttons: name('buttons'), buttonFinish: name('buttonFinish'), lapel: name('lapel'), lapelWidth: name('lapelWidth'), lining: name('lining'), vent: name('vent') },
-    trousers: { cloth: trouserCloth(config).label, fit: name('fit'), pleats: name('pleats'), backPockets: name('backPockets'), hem: name('cuffs') },
+    trousers: { cloth: trouserCloth(config).label, fit: name('fit'), pleats: name('pleats'), waistband: name('waistband'), backPockets: name('backPockets'), hem: name('cuffs') },
     waistcoat:
       config.vest === 'yes'
         ? { style: name('vestStyle'), buttons: name('vestButtons'), lapel: name('vestLapel'), bottom: name('vestBottom'), cloth: vestCloth(config).label, back: `${name('lining')} satin` }

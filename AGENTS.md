@@ -199,6 +199,27 @@ builds the images with AI.
 - Known: the owner's on-model double-breasted waistcoats show 8 buttons (4 rows), the product shots and the
   option 6 (`find_buttons.py` counts 8 there). Redo the 4 on-model double pictures with 3 rows if wanted.
 
+## Side adjusters (waistband)
+- Order option `waistband` (`src/config.js`, Trousers step, after Pleats): `loops` (belt loops, default) or
+  `adjusters` (side adjusters: a buckled tab each side, no belt or loops). Free for now: NOT yet confirmed by
+  the owner. In the order spec and summary; changing it takes the jacket off, like fit and hems.
+- Pictures from the owner's 4 images by `tools/process_adjusters.py` (`npm run adjusters -- "<folder>"`; needs
+  `npm run views` and the ghost sets first): `src/assets/views/{front,back}_adjusters__{regular,slim}` (webp +
+  mask + parts, lined up with `front_trousers__regular_none_no` / `back_trousers__regular_no_jetted`) and
+  `src/assets/views/adjusters.json` (per picture: `band` rows, `x` span, `bottom` per column: the old belt's
+  lowest row plus a few px); `src/assets/ghost/adjusters/{front,back__regular,back__slim}` (1600x900, + `report.json`).
+  Only the WAIST is taken from these pictures: the band is laid over the usual picture (`loadDressed`'s
+  `band`, `bandFor` in `src/views.js`), down to `bottom` and faded over `BAND_FADE` rows, never within 2 px of
+  a jacket; so pleats, cuffs, back pockets, the other models and the waistcoat all still work. Each fit's band is
+  eased at the sides (18 rows) from the adjusters' width to that fit's. Jacket on (front): only the belt seen in
+  the jacket's opening turns into trousers cloth in shadow (the lit band looked pasted). Jacket on (back): the
+  jacket covers it.
+- The tool's masks: the waistband's top is found per column (first row nearer cloth than shirt, median filtered);
+  the buckles' metal frames are not cloth, the strap inside them is (`buckles`). Garment view: the front's whole
+  trouser half comes from the adjusters picture (its jacket half is not used); the back lays the top band
+  (58-110) on the vent/trousers picture; buckles the ghost tool's outline smoothing cut off are put back
+  (`ghost_save`). Known: a few light pixels beside the right buckle in the garment front.
+
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.
   style = single | double; buttons = 1,2,3 (single) / 4,6 (double); lapel = notch | peak; width = slim | standard | wide.
@@ -236,7 +257,7 @@ builds the images with AI.
   (`BASE_PRICE`, extras), `buildOrderSpec`.
 - `src/variants.js`: variant discovery and nearest-match.
 - `src/people.js`: the models (people) found in `src/assets/people/`, their layers and per-variant fit.
-- `src/views.js`: which picture the Front / Back and Jacket on / off view shows (see Views).
+- `src/views.js`: which picture the Front / Back and Jacket on / off view shows (see Views), and the side adjusters band (`bandFor`).
 - `src/components/Garment.jsx`: "The garment" view (ghost mannequin). Detail points are placed from each variant's own mask.
 - `src/components/Preview.jsx`: canvas, approximate badge, zoom (wheel, click, drag, pinch; framings in `VIEWS`, chosen per step by
   `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS` 0.6 s at least, then a 0.8 s unveil, `UNVEIL_MS`; shortened at the owner's request). `src/recolor.js`: recolouring (cloth, tie, shirt; see-through fixes). `src/swatch.js`: the cloth chips
@@ -290,6 +311,7 @@ prompts per model are in `docs/prompts/model_back_prompts.md` (sections 9-13) if
 mark where the shirt collar meets the jacket collar at the back (in the AI picture itself). Order options `vent` (none /
 centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trousers step) are free (confirmed by the
 owner). The faint dark-red tie hairline at the back of the collar now takes the shirt colour (see Shirt colour).
+Side adjusters (waistband option): done, from the owner's 4 images (see Side adjusters); free until the owner sets a price.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - jacket pocket styles,
   inside/lining view (beyond the lining that shows at the front), shirt collars.

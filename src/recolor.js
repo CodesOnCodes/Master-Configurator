@@ -20,7 +20,7 @@ import ghostLayout from './assets/ghost_report.json';
 
 // Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own); 'ghost/back' is
 // the garment from behind (jacket__<vent>, trousers__<fit>_<cuffs>_<backPockets>); 'views' the model's other sides.
-const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/views/*.webp', './assets/views/*.png', './assets/ghost/vest/*.webp', './assets/ghost/vest/*.png'], { eager: true, query: '?url', import: 'default' });
+const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/views/*.webp', './assets/views/*.png', './assets/ghost/vest/*.webp', './assets/ghost/vest/*.png', './assets/ghost/adjusters/*.webp', './assets/ghost/adjusters/*.png'], { eager: true, query: '?url', import: 'default' });
 const urlFor = (set, key, ext) => urls[`./assets/${set}/${key}.${ext}`];
 // where the buttons are in each picture: [[x, y, r], ...] per key (tools/find_buttons.py)
 const buttonFiles = import.meta.glob(['./assets/suits/buttons.json', './assets/ghost/buttons.json', './assets/ghost/back/buttons.json', './assets/views/buttons.json', './assets/ghost/vest/buttons.json'], { eager: true, import: 'default' });
@@ -36,6 +36,7 @@ const MELANGE = 0.55;      // how much the second yarn colour shows (0 = flat co
 const CLOUD = 0.035;       // faint, large-scale unevenness of the cloth (fraction of brightness)
 const SILVER = 0.4;        // how far the brightest highlights lose their colour (wool sheen)
 const SHADOW_GREY = 0.25;  // how far the deepest folds lose their colour
+const BAND_FADE = 8;      // rows over which another waistband (side adjusters) blends into the trousers below it
 const DRAPE = 6;          // how many pixels stripes and checks shift across a fold (a gentle bend, not a wobble)
 
 // sRGB <-> linear lookup tables (fast, and accurate enough)
@@ -707,12 +708,15 @@ function grow(src, w, h, r) {
  * man in the same place (other fit, pleats or hem). The jacket, its soft edge (4 px) and everything above the belt
  * stay the jacket picture's own; so do the hands, unless they touch the legs.
  */
-export function loadDressed(base, legsKey, beltBottom, vestKey = null) {
-  const id = `${base.set}/${base.key}+${legsKey ?? ''}+${vestKey ?? ''}`;
+export function loadDressed(base, legsKey, beltBottom, vestKey = null, band = null) {
+  const id = `${base.set}/${base.key}+${legsKey ?? ''}+${vestKey ?? ''}+${band ? `${band.set}/${band.key}` : ''}`;
   return remember(
     id,
     () =>
-      Promise.all([raw(base.set, base.key), legsKey ? raw('views', legsKey) : null, vestKey ? raw('views', vestKey) : null]).then(([J, T, V]) => {
+      Promise.all([
+        raw(base.set, base.key), legsKey ? raw('views', legsKey) : null, vestKey ? raw('views', vestKey) : null,
+        band ? raw(band.set, band.key) : null,
+      ]).then(([J, T, V, D]) => {
         const { w, h } = J;
         const n = w * h;
         const jm = J.mask.data;
@@ -740,6 +744,39 @@ export function loadDressed(base, legsKey, beltBottom, vestKey = null) {
               const i = p * 4;
               for (let c = 0; c < 4; c++) { io[i + c] = ti[i + c]; mo[i + c] = tm[i + c]; }
               parts[p] = 255;
+            }
+          }
+        }
+        if (D) {
+          // Another waistband (side adjusters, tools/process_adjusters.py): the band where this picture has the
+          // belt and its loops comes from the band picture (same man, same place), down to each column's own
+          // lower edge and blended into this picture over BAND_FADE rows below it; never on the top garment
+          // (jacket or waistcoat) or within 2 px of it.
+          const di = D.img.data, dm = D.mask.data;
+          const nearTop = grow(jacket, w, h, 2);
+          const [x0, x1] = band.x;
+          // With the jacket on, the band shows only in the deep shadow of the opening below the buttons, which the
+          // band picture (lit, no jacket) does not have: there the dark belt becomes trousers cloth in that shadow.
+          const shade = base.set === 'suits';
+          for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1) && shade; x++) {
+            for (let y = band.y0; y <= Math.min(h - 1, band.bottom ? band.bottom[x - x0] : band.y1); y++) {
+              const p = y * w + x, i = p * 4;
+              if (jacket[p] || mo[i] > 127 || mo[i + 1] > 127 || io[i + 3] < 128) continue;
+              if (Math.max(io[i], io[i + 1], io[i + 2]) < 90) { mo[i] = 255; parts[p] = 255; }
+            }
+          }
+          for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1) && !shade; x++) {
+            const yb = band.bottom ? band.bottom[x - x0] : band.y1;
+            for (let y = band.y0; y <= Math.min(h - 1, yb + BAND_FADE); y++) {
+              const p = y * w + x;
+              if (nearTop[p]) continue;
+              const t = y <= yb ? 1 : 1 - (y - yb) / (BAND_FADE + 1);
+              const i = p * 4;
+              for (let c = 0; c < 4; c++) io[i + c] = Math.round(io[i + c] * (1 - t) + di[i + c] * t);
+              if (t >= 0.5) {
+                for (let c = 0; c < 4; c++) mo[i + c] = dm[i + c];
+                parts[p] = dm[i] > 127 ? 255 : parts[p];
+              }
             }
           }
         }

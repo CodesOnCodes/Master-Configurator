@@ -44,7 +44,7 @@ export default function Summary({ config, onAddToCart }) {
         <dt>Trousers</dt>
         <dd>
           {spec.trousers.cloth !== spec.fabric && <>{spec.trousers.cloth}, </>}
-          {spec.trousers.fit}, {spec.trousers.pleats.toLowerCase()}, {spec.trousers.backPockets.toLowerCase()} back pockets, {spec.trousers.hem.toLowerCase()}
+          {spec.trousers.fit}, {spec.trousers.pleats.toLowerCase()}, {spec.trousers.waistband.toLowerCase()}, {spec.trousers.backPockets.toLowerCase()} back pockets, {spec.trousers.hem.toLowerCase()}
         </dd>
         {spec.waistcoat && (
           <>

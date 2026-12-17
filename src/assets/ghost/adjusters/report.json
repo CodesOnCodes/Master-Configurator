@@ -1,0 +1,52 @@
+{
+ "width": 1600,
+ "height": 900,
+ "split": 853,
+ "pictures": {
+  "front": {
+   "scale": 0.9373,
+   "dx": 17,
+   "dy": 1,
+   "source": "trousers__waist_adjusters",
+   "cloth_px": 222294,
+   "buckle_px": 455,
+   "buckles": 2
+  },
+  "back__regular": {
+   "scale": 0.925,
+   "dx": 26,
+   "dy": 7,
+   "source": "trousers_back__waist_adjusters",
+   "base": "trousers__regular_no_jetted",
+   "band": [
+    58,
+    110
+   ],
+   "x": [
+    853,
+    1599
+   ],
+   "cloth_px": 217934,
+   "buckle_px": 7,
+   "buckles": 2
+  },
+  "back__slim": {
+   "scale": 0.9262,
+   "dx": 25,
+   "dy": 7,
+   "source": "trousers_back__waist_adjusters",
+   "base": "trousers__slim_no_jetted",
+   "band": [
+    58,
+    110
+   ],
+   "x": [
+    853,
+    1599
+   ],
+   "cloth_px": 218534,
+   "buckle_px": 7,
+   "buckles": 2
+  }
+ }
+}

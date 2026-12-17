@@ -10,7 +10,7 @@ import { swatchBackground } from '../swatch.js';
 const GW = layout.width;
 const GH = layout.height;
 const SPLIT = layout.split; // where the jacket's half of the picture ends and the trousers' begins
-const PIECES = ['jacket', 'trousers'];
+const PIECES = ['jacket', 'waistcoat', 'trousers']; // (the waistcoat only when one is ordered)
 const GAP = 0.03; // space between the two garments, as a fraction of the picture width
 
 /** The part of the picture each garment is drawn from: its outline plus a margin (more below, for the shadow). */
@@ -22,12 +22,18 @@ function crops(geo) {
     const bt = Math.min(1, b.b + 0.07) * GH;
     return { x: Math.round(l), y: Math.round(t), w: Math.round(r - l), h: Math.round(bt - t) };
   };
-  return { jacket: rect(geo.jacket), trousers: rect(geo.trousers) };
+  const out = { jacket: rect(geo.jacket), trousers: rect(geo.trousers) };
+  if (geo.waistcoat) out.waistcoat = rect(geo.waistcoat);
+  return out;
 }
 // the garment from behind: jacket by vent, trousers by fit, hem and back pockets (tools/process_ghost_back.py)
 const BACKS = new Set(Object.keys(import.meta.glob('../assets/ghost/back/*.webp')).map((p) => p.split('/').pop().replace('.webp', '')));
 const backKeys = (c) => ({ jacket: `jacket__${c.vent}`, trousers: `trousers__${c.fit}_${c.cuffs}_${c.backPockets}` });
 const HAS_BACK = (c) => { const k = backKeys(c); return BACKS.has(k.jacket) && BACKS.has(k.trousers); };
+// the waistcoat on its own (tools/process_vests.py): sized against the jacket, so all three share one scale
+const VESTS = new Set(Object.keys(import.meta.glob('../assets/ghost/vest/*.webp')).map((p) => p.split('/').pop().replace('.webp', '')));
+const vestKey = (c, back) => (back ? 'back' : `front__${c.vestStyle}_${c.vestButtons}_${c.vestLapel}_${c.vestBottom}`);
+const HAS_VEST = (c, back) => c.vest === 'yes' && VESTS.has(vestKey(c, back));
 const LOUPE = 190; // css px
 const TABS = [
   { id: 'cloth', label: 'Cloth' },
@@ -65,7 +71,7 @@ const MAG = 2.6;
 
 
 /** Where things are in this variant, measured from its own picture and mask (all fractions of the full picture). */
-function measure({ img, mask, w, h }) {
+function measure({ img, mask, w, h }, only = null) {
   const box = () => ({ l: w, r: -1, t: h, b: -1 });
   const jacket = box();
   const trousers = box();
@@ -79,11 +85,12 @@ function measure({ img, mask, w, h }) {
   for (let y = 0; y < h; y += 2) {
     for (let x = 0; x < w; x += 2) {
       const i = (y * w + x) * 4;
-      if (img.data[i + 3] > 128) grow(x < SPLIT ? jacket : trousers, x, y);
+      if (img.data[i + 3] > 128) grow(only || x < SPLIT ? jacket : trousers, x, y);
       if (mask.data[i + 1] > 128) grow(lining, x, y);
     }
   }
   const f = (bx) => ({ l: bx.l / w, r: bx.r / w, t: bx.t / h, b: bx.b / h, cx: (bx.l + bx.r) / 2 / w });
+  if (only) return { [only]: f(jacket) }; // a picture of one garment (the waistcoat)
   return { jacket: f(jacket), trousers: f(trousers), lining: lining.r > 0 ? f(lining) : null };
 }
 
@@ -98,7 +105,7 @@ export default function Garment({ config, onChange, onClose }) {
   const { total } = priceBreakdown(config);
 
   const source = useRef(null);
-  const layers = { jacket: [useRef(null), useRef(null)], trousers: [useRef(null), useRef(null)] };
+  const layers = { jacket: [useRef(null), useRef(null)], waistcoat: [useRef(null), useRef(null)], trousers: [useRef(null), useRef(null)] };
   const [front, setFront] = useState(0);
   const frontRef = useRef(0);
   const [ready, setReady] = useState(false);
@@ -110,6 +117,8 @@ export default function Garment({ config, onChange, onClose }) {
   const [tab, setTab] = useState('cloth'); // which choice the bar shows
   const [side, setSide] = useState('front'); // the garment seen from the front or from behind
   const back = side === 'back' && HAS_BACK(config);
+  const vest = HAS_VEST(config, back);
+  const pieces = PIECES.filter((id) => id !== 'waistcoat' || vest);
   const sources = useRef({});
   const [closing, setClosing] = useState(false);
   const closeBtn = useRef(null);
@@ -123,15 +132,18 @@ export default function Garment({ config, onChange, onClose }) {
     const want = back
       ? [['jacket', bk.jacket, 'ghost/back'], ['trousers', bk.trousers, 'ghost/back']]
       : [['both', variant.key, 'ghost']];
+    if (vest) want.push(['waistcoat', vestKey(config, back), 'ghost/vest']);
     Promise.all(want.map(([, key, set]) => loadVariant(key, set))).then((all) => {
       if (!alive) return;
       const g = {};
       const canvasOf = {};
       want.forEach(([id], i) => {
         if (!sources.current[id]) sources.current[id] = document.createElement('canvas');
-        paint(sources.current[id], all[i], fabric, lining, trousers, null, null, null, button);
-        const m = measure(all[i]);
-        for (const piece of PIECES) {
+        // (the waistcoat's satin is grey in its pictures: Midnight, the photo's own lining, is painted there)
+        const lin = id === 'waistcoat' && !lining.color ? { ...lining, color: lining.chip } : lining;
+        paint(sources.current[id], all[i], fabric, lin, trousers, null, null, null, button);
+        const m = measure(all[i], id === 'waistcoat' ? 'waistcoat' : null);
+        for (const piece of pieces) {
           if (id === 'both' || id === piece) {
             g[piece] = m[piece];
             canvasOf[piece] = sources.current[id];
@@ -142,7 +154,7 @@ export default function Garment({ config, onChange, onClose }) {
       if (!g.lining) g.lining = null;
       const cr = crops(g);
       const next = ready ? 1 - frontRef.current : frontRef.current;
-      for (const id of PIECES) {
+      for (const id of pieces) {
         const c = layers[id][next].current;
         const k = cr[id];
         if (!c) continue;
@@ -161,7 +173,7 @@ export default function Garment({ config, onChange, onClose }) {
     return () => {
       alive = false;
     };
-  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', fabric, trousers, lining, button]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', vest ? vestKey(config, back) : '', fabric, trousers, lining, button]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dialog behaviour: Escape closes, page behind does not scroll, focus starts on the close button.
   const close = () => {
@@ -190,11 +202,12 @@ export default function Garment({ config, onChange, onClose }) {
   }, []);
   let scale = 0;
   let top0 = 0;
+  const shown = crop ? pieces.filter((id) => crop[id]) : [];
   if (crop && room.w) {
-    top0 = Math.min(crop.jacket.y, crop.trousers.y);
-    const span = (k) => k.y + k.h - top0;
-    const tall = Math.max(span(crop.jacket), span(crop.trousers));
-    scale = Math.min(room.h / tall, room.w / (crop.jacket.w + crop.trousers.w + GAP * GW));
+    top0 = Math.min(...shown.map((id) => crop[id].y));
+    const tall = Math.max(...shown.map((id) => crop[id].y + crop[id].h - top0));
+    const wide = shown.reduce((sum, id) => sum + crop[id].w, 0) + GAP * GW * (shown.length - 1);
+    scale = Math.min(room.h / tall, room.w / wide);
   }
 
   /* ---------------------------------------------------------------- loupe */
@@ -256,6 +269,14 @@ export default function Garment({ config, onChange, onClose }) {
             title: 'The back',
             body: config.vent === 'none' ? 'Cut without a vent' : 'A centre seam, shaped to the waist',
           },
+          geo.waistcoat && {
+            id: 'vestback',
+            piece: 'waistcoat',
+            x: geo.waistcoat.cx,
+            y: span(geo.waistcoat, 0.4),
+            title: 'Satin back',
+            body: `${lining.label}, as the lining · a strap and buckle at the waist`,
+          },
           {
             id: 'pockets',
             piece: 'trousers',
@@ -289,6 +310,14 @@ export default function Garment({ config, onChange, onClose }) {
           y: geo.lining.t + 0.26 * (geo.lining.b - geo.lining.t),
           title: `${lining.label} lining`,
           body: 'Choose its colour below',
+        },
+        geo.waistcoat && {
+          id: 'waistcoat',
+          piece: 'waistcoat',
+          x: geo.waistcoat.cx + 0.2 * (geo.waistcoat.r - geo.waistcoat.l),
+          y: span(geo.waistcoat, 0.3),
+          title: `${label('vestStyle')} waistcoat`,
+          body: `${label('vestButtons')} · ${config.vestLapel === 'none' ? 'no lapel' : `${label('vestLapel').toLowerCase()} lapel`} · ${label('vestBottom').toLowerCase()} bottom · in the jacket's cloth`,
         },
         {
           id: 'trousers',
@@ -348,7 +377,7 @@ export default function Garment({ config, onChange, onClose }) {
           ))}
         </div>
         <div ref={rack} className={`rack ${ready && scale ? 'ready' : ''}`}>
-          {PIECES.map((id, n) => {
+          {pieces.map((id, n) => {
             const k = crop?.[id];
             const pos = (x, y) => ({
               left: `${(((x * GW - k.x) / k.w) * 100).toFixed(2)}%`,

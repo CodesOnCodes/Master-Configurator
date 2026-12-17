@@ -124,10 +124,37 @@ builds the images with AI.
   `src/assets/ghost/back/`; `{key: [[x, y, r], ...]}`; new files, pictures and masks unchanged), made by
   `tools/find_buttons.py` (`npm run buttons`, `--sheet <dir>` writes contact sheets to check by eye): per-layout
   positions plus a local search for a dark disc; from behind, the four-button sleeve stacks and the trousers' back
-  pocket buttons. Run it again after a picture changes.
+  pocket buttons; the waistcoats' buttons (on the model and alone; the most evenly spaced row). Run it again
+  after a picture changes (`--only views,ghost_vest` for just the waistcoats).
 - Painted as the finish colour times the button's own shading (horn streaks, pearl's play of colour, a metal highlight).
-- Not painted: the on-model back and no-jacket view pictures (no list for them), the on-model sleeve buttons (the
+- Not painted: the on-model back and no-jacket trouser pictures (no list for them), the on-model sleeve buttons (the
   detector found only the cuff corner there) and the garment front's edge-on sleeve buttons.
+
+## Waistcoat
+- Order options (`src/config.js`, Waistcoat step, after Trousers): `vest` (no / yes, +$69 as before), and once
+  added (`when` on the option; `optionShown`) `vestStyle` (single / double), `vestButtons` (4, 5, 6 single; 6
+  double), `vestLapel` (none / notch / peak), `vestBottom` (pointed / straight; straight only without a lapel).
+  The cut is free until the owner sets prices. Cut from the jacket's cloth; its back is satin in the lining's
+  colour (Midnight, which keeps the photo's own lining elsewhere, is painted in its chip colour there). The
+  rule that greys out a waistcoat with a double-breasted jacket is unchanged.
+- Pictures from the owner's 34 images by `tools/process_vests.py` (`npm run vests -- "<folder>"`, then
+  `npm run buttons`; needs `npm run views` and the ghost set first; names in its docstring):
+  `src/assets/views/front_vest__<style>_<buttons>_<lapel>_<bottom>` and `back_vest` (on the model, jacket off;
+  lined up like every view picture; front mask R waistcoat + trousers, G tie, parts 0 waistcoat / 255 trousers;
+  back mask R trousers, G the satin back, buckle left as photographed), and `src/assets/ghost/vest/front__<key>`,
+  `back` (the waistcoat alone, 1600x900, G the lining inside the neck / the whole satin back; sized against the
+  ghost jacket as the waistcoat is against the jacket on the model). Alignment in `views/report.json` and
+  `ghost/vest/report.json`; head and hands fit merged into `views/fit.json` and `people/back/fit.json`.
+  The shirt's shading beside the waistcoat and the hips is cut out by brightness and by the no-jacket
+  trousers' width.
+- Shown (`src/views.js`): jacket off, front or back: the waistcoat picture (legs as ordered, `loadDressed`).
+  Jacket on, front: the jacket picture with the waistcoat laid into the jacket's front opening (row by row,
+  the run of non-jacket pixels round the tie closed by the jacket on both sides; `loadDressed`'s `vestKey`),
+  with its visible buttons. Jacket on, back: the jacket hides it. G is painted as a lining (flat) where
+  `gLining` (ghost pictures, `back_vest`). The Waistcoat step and any waistcoat choice take the jacket off,
+  from the front, framed as the Jacket step. Garment view: a third piece between jacket and trousers.
+- Known: the owner's on-model double-breasted waistcoats show 8 buttons (4 rows), the product shots and the
+  option 6 (`find_buttons.py` counts 8 there). Redo the 4 on-model double pictures with 3 rows if wanted.
 
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.
@@ -172,7 +199,7 @@ builds the images with AI.
   `STEP_FOCUS` in `App.jsx`) and the "tailoring" transition shown when the jacket changes (`TAILOR_MS` 0.6 s at least, then a 0.8 s unveil, `UNVEIL_MS`; shortened at the owner's request). `src/recolor.js`: recolouring (cloth, tie, shirt; see-through fixes). `src/swatch.js`: the cloth chips
   in the option lists and the garment view (an option with `color: null` gives its chip colour in `chip`).
 - Layout (owner's request: the suit is the main focus, as on Hockerty; options small or hidden): on screens over
-  900 px the page is exactly one screen: a slim header (brand, the six steps, Start over; `App.jsx`), the picture
+  900 px the page is exactly one screen: a slim header (brand, the seven steps, Start over; `App.jsx`), the picture
   filling the whole height of a large frame with its controls floating in the empty ivory beside the man
   (Garment top left; Front / Back, Jacket, zoom top right; cloth name bottom left; Model and view chips bottom
   right), and the options in a slim drawer on the right (`clamp(300px, 24vw, 350px)`, scrolls on its own, price
@@ -221,7 +248,7 @@ centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trou
 owner). Known: the back pictures keep the faint dark-red tie hairline at the back of the collar (it does not take the
 tie colour).
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
-- jacket pocket styles, waistcoat,
+- jacket pocket styles,
   inside/lining view (beyond the lining that shows at the front), shirt collars.
 - Later: order backend or admin sheet for the tailor, payments (Paystack/Flutterwave/Stripe), WhatsApp order option, hosting (Vercel),
   sizing guide, licence check on commercial use of AI-generated images.

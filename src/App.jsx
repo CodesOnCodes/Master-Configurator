@@ -3,12 +3,12 @@ import OptionGroup from './components/OptionGroup.jsx';
 import Garment from './components/Garment.jsx';
 import Preview from './components/Preview.jsx';
 import Summary from './components/Summary.jsx';
-import { STEPS, defaultConfig, formatPrice, normalize, priceBreakdown } from './config.js';
+import { STEPS, defaultConfig, formatPrice, normalize, optionShown, priceBreakdown } from './config.js';
 import { hasPerson } from './people.js';
 import crestUrl from './assets/brand/crest.webp';
 
 // Which part of the suit the preview frames on each step (see VIEWS in Preview.jsx).
-const STEP_FOCUS = { fabric: 'full', jacket: 'jacket', styling: 'detail', trousers: 'trousers', size: 'full', review: 'full' };
+const STEP_FOCUS = { fabric: 'full', jacket: 'jacket', styling: 'detail', trousers: 'trousers', waistcoat: 'waistcoat', size: 'full', review: 'full' };
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -198,7 +198,7 @@ export default function App({ onAddToCart }) {
             {step.id === 'review' ? (
               <Summary config={config} onAddToCart={onAddToCart} />
             ) : (
-              step.options.map((k, i) => (
+              step.options.filter((k) => optionShown(k, config)).map((k, i) => (
                 <div className="reveal" style={{ '--i': i }} key={k}>
                   <OptionGroup optKey={k} config={config} onChange={set} />
                   {k === 'lining' && (

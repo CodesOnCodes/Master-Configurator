@@ -17,7 +17,7 @@ cannot be seen; in the garment's front view they are edge-on, a pixel or two wid
 Usage:  npm run buttons            (all sets)      --sheet <dir>   also write contact sheets to check by eye
 Needs Python 3, numpy, scipy, Pillow.
 """
-import sys, json, argparse, pathlib
+import sys, json, argparse, pathlib, itertools
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
@@ -184,6 +184,46 @@ def ghost_back():
     return found
 
 
+def vests(folder, prefix, r_score, rmin, rmax):
+    """The waistcoats' front buttons (on the model: views/front_vest__*, alone: ghost/vest/front__*): the most
+    button-like spots inside the waistcoat, down its centre line (double-breasted: two rows of three)."""
+    found = {}
+    for p in sorted(folder.glob(f"{prefix}*.webp")):
+        key = p.stem
+        style, n = key.split("__")[1].split("_")[:2]
+        n = int(n)
+        _, lum = picture(p)
+        m = np.asarray(Image.open(folder / f"{key}.mask.png"))
+        cloth = m[..., 0] > 127
+        parts = folder / f"{key}.parts.png"
+        if parts.exists():
+            cloth &= np.asarray(Image.open(parts)) < 128  # the waistcoat, not the trousers
+        ys, xs = np.where(cloth)
+        top = ys.min()
+        if style == "double" and prefix == "front_vest__":
+            n = 8  # the owner's double-breasted waistcoats on the model show four rows of two
+        cx = np.median(xs[ys < top + 40 * r_score])  # the centre between the shoulders
+        xx = np.arange(cloth.shape[1])[None, :]
+        band = np.abs(xx - cx) < (12 * r_score if style == "double" else 4 * r_score)
+        # well inside the waistcoat: not its edges, the gap between its points or the tie in its V
+        region = ndi.binary_erosion(cloth, structure=disk(int(2.5 * r_score)) > 0) & band
+        sc = score_map(lum, r_score)
+        out = []
+        cand = peaks(sc, region, n + 2 if style == "single" else n, 4 * r_score)
+        if style == "single" and len(cand) > n:
+            # the buttons are evenly spaced: of the best few spots, keep the most even row of n
+            def unevenness(sub):
+                ys = sorted(q[1] for q in sub)
+                gaps = np.diff(ys)
+                return float(np.std(gaps) / max(1.0, np.mean(gaps)))
+            cand = min(itertools.combinations(cand, n), key=unevenness)
+        for x, y, v in sorted(cand, key=lambda q: (q[1], q[0])):
+            r, _ = radius(lum, y, x, rmin, rmax)
+            out.append([x, y, round(r, 1)])
+        found[key] = out
+    return found
+
+
 def sheet(folder, found, out, box):
     tiles = []
     for key, bs in found.items():
@@ -207,6 +247,7 @@ def sheet(folder, found, out, box):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sheet", default="", help="folder for contact sheets to check by eye")
+    ap.add_argument("--only", default="", help="comma-separated sets: suits,ghost,ghost_back,views,ghost_vest")
     args = ap.parse_args()
     sets = {
         "suits": (ASSETS / "suits", suits, lambda k, b: (410, 420, 620, 680)),
@@ -214,7 +255,15 @@ def main():
         "ghost_back": (ASSETS / "ghost" / "back", ghost_back,
                        lambda k, b: (150, 560, 800, 840) if k.startswith("jacket") else (880, 60, 1300, 330)),
     }
+    if (ASSETS / "views" / "front_vest__single_4_none_pointed.webp").exists():
+        sets["views"] = (ASSETS / "views", lambda: vests(ASSETS / "views", "front_vest__", 5, 4.5, 9),
+                         lambda k, b: (330, 380, 700, 820))
+    if (ASSETS / "ghost" / "vest").exists():
+        sets["ghost_vest"] = (ASSETS / "ghost" / "vest", lambda: vests(ASSETS / "ghost" / "vest", "front__", 6, 5, 11),
+                              lambda k, b: (500, 150, 1100, 750))
     for name, (folder, fn, box) in sets.items():
+        if args.only and name not in args.only.split(","):
+            continue
         found = fn()
         (folder / "buttons.json").write_text(json.dumps(found, separators=(",", ":")).replace("],\"", "],\n\""))
         counts = {k: len(v) for k, v in found.items()}

@@ -46,6 +46,14 @@ export default function Summary({ config, onAddToCart }) {
           {spec.trousers.cloth !== spec.fabric && <>{spec.trousers.cloth}, </>}
           {spec.trousers.fit}, {spec.trousers.pleats.toLowerCase()}, {spec.trousers.backPockets.toLowerCase()} back pockets, {spec.trousers.hem.toLowerCase()}
         </dd>
+        {spec.waistcoat && (
+          <>
+            <dt>Waistcoat</dt>
+            <dd>
+              {spec.waistcoat.style}, {spec.waistcoat.buttons}, {spec.waistcoat.lapel === 'No lapel' ? 'no lapel' : `${spec.waistcoat.lapel.toLowerCase()} lapel`}, {spec.waistcoat.bottom.toLowerCase()} bottom, {spec.waistcoat.back.toLowerCase()} back
+            </dd>
+          </>
+        )}
         <dt>Shirt &amp; tie</dt>
         <dd>
           {spec.shirt} shirt, {spec.tie.toLowerCase()} tie

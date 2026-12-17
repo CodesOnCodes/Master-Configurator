@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { findValue, trouserCloth, twoCloths } from '../config.js';
 import { paint, warmShirt } from '../recolor.js';
-import { HAS_BACK, HAS_NO_JACKET, pictureFor } from '../views.js';
+import { HAS_BACK, HAS_NO_JACKET, pictureFor, vestShown } from '../views.js';
 import { resolveVariant } from '../variants.js';
 import { PEOPLE, loadPerson, fitFor, hasBack } from '../people.js';
 
@@ -78,6 +78,10 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
   const tie = findValue('tie', config.tie);
   const shirt = findValue('shirt', config.shirt);
   const button = findValue('buttonFinish', config.buttonFinish);
+  // (the waistcoat's satin back is grey in its picture: a lining that keeps the photo's own colour, Midnight,
+  // is painted in its chip colour there)
+  const liningOpt = findValue('lining', config.lining);
+  const lining = liningOpt.color ? liningOpt : { ...liningOpt, color: liningOpt.chip };
   const trousers = trouserCloth(config);
   const cloth = twoCloths(config) ? `${fabric.label} jacket, ${trousers.label} trousers` : fabric.label;
 
@@ -88,7 +92,14 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     `${label('lapel')} lapel, ${label('lapelWidth').toLowerCase()}`,
   ].join(' · ');
   const jacketOn = jacket || !HAS_NO_JACKET;
-  const caption = !jacketOn
+  const vest = vestShown(config);
+  const vestCaption =
+    shownSide === 'back'
+      ? `Waistcoat back · ${lining.label.toLowerCase()} satin`
+      : [`${label('vestStyle')} waistcoat`, label('vestButtons'), config.vestLapel === 'none' ? 'no lapel' : `${label('vestLapel').toLowerCase()} lapel`, `${label('vestBottom').toLowerCase()} bottom`].join(' · ');
+  const caption = !jacketOn && vest && (focus === 'waistcoat' || shownSide === 'back')
+    ? vestCaption
+    : !jacketOn
     ? [`${label('fit')} trousers`, label('pleats').toLowerCase(), label('cuffs').toLowerCase(), shownSide === 'back' ? `${label('backPockets').toLowerCase()} back pockets` : null]
         .filter(Boolean)
         .join(' · ')
@@ -96,9 +107,10 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
       ? `Back · ${label('vent').toLowerCase()}`
       : jacketCaption;
 
-  // Each step frames its part of the suit: the trousers step takes the jacket off.
+  // Each step frames its part of the suit: the trousers and waistcoat steps take the jacket off.
   useEffect(() => {
-    setJacket(focus !== 'trousers');
+    setJacket(focus !== 'trousers' && focus !== 'waistcoat');
+    if (focus === 'waistcoat') setSide('front');
   }, [focus]);
   // A choice that only shows from behind, or without the jacket, turns the model to show it.
   const prevConfig = useRef(config);
@@ -110,6 +122,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     else if (config.backPockets !== was.backPockets) { setSide('back'); setJacket(false); }
     else if (config.pleats !== was.pleats) { setSide('front'); setJacket(false); }
     else if (config.fit !== was.fit || config.cuffs !== was.cuffs) setJacket(false);
+    else if (['vest', 'vestStyle', 'vestButtons', 'vestLapel', 'vestBottom'].some((k) => config[k] !== was[k])) { setSide('front'); setJacket(false); }
   }, [config]);
 
   useEffect(() => {
@@ -130,7 +143,8 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
       const next = painted.current ? 1 - prev : prev;
       const el = canvases[next].current;
       if (!el) return;
-      paint(el, data, fabric, tie, trousers, who, who && fitFor(pic.fitKey), shirt, button);
+      // (from behind, the waistcoat's G is its satin back, in the lining's colour)
+      paint(el, data, fabric, pic.lining ? lining : tie, trousers, who, who && fitFor(pic.fitKey), shirt, button);
       painted.current = true;
       frontRef.current = next;
       tailorRef.current = false;
@@ -151,7 +165,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     return () => {
       alive = false;
     };
-  }, [pic.key, fabric, trousers, tie, shirt, button, person]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pic.key, fabric, trousers, tie, shirt, button, person, pic.lining ? lining.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
    * Background preparation: a picture takes a few tenths of a second to prepare the first time (longer on a
@@ -216,7 +230,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
 
   // Each step frames the part of the suit it is about.
   useEffect(() => {
-    setView(VIEWS[focus] ?? VIEWS.full);
+    setView(VIEWS[focus] ?? (focus === 'waistcoat' ? VIEWS.jacket : VIEWS.full));
   }, [focus, setView]);
 
   // Pointer position in the picture's own box (2:3, centred in the viewport, which can be wider: a zoomed

@@ -258,5 +258,158 @@
  "_layout": {
   "front_belt_bottom": 676,
   "back_belt_bottom": 664
+ },
+ "back_vest": {
+  "scale": 1.002,
+  "dx": -22,
+  "dy": 2,
+  "shoes_head_match": 0.952,
+  "source": "model_back_vest__master",
+  "vest_px": 130337,
+  "trousers_px": 183897
+ },
+ "front_vest__double_6_none_pointed": {
+  "scale": 0.998,
+  "dx": 0,
+  "dy": 2,
+  "shoes_head_match": 0.965,
+  "source": "model_front_vest__double_6_none_pointed",
+  "vest_px": 107484,
+  "trousers_px": 182484
+ },
+ "front_vest__double_6_none_straight": {
+  "scale": 0.998,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.96,
+  "source": "model_front_vest__double_6_none_straight",
+  "vest_px": 102862,
+  "trousers_px": 186155
+ },
+ "front_vest__double_6_notch_pointed": {
+  "scale": 0.998,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.969,
+  "source": "model_front_vest__double_6_notch_pointed",
+  "vest_px": 107835,
+  "trousers_px": 182439
+ },
+ "front_vest__double_6_peak_pointed": {
+  "scale": 0.998,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.969,
+  "source": "model_front_vest__double_6_peak_pointed",
+  "vest_px": 109562,
+  "trousers_px": 181841
+ },
+ "front_vest__single_4_none_pointed": {
+  "scale": 0.9987,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.966,
+  "source": "model_front_vest__single_4_none_pointed",
+  "vest_px": 105530,
+  "trousers_px": 183946
+ },
+ "front_vest__single_4_none_straight": {
+  "scale": 0.998,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.967,
+  "source": "model_front_vest__single_4_none_straight",
+  "vest_px": 106059,
+  "trousers_px": 183090
+ },
+ "front_vest__single_4_notch_pointed": {
+  "scale": 0.9987,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.966,
+  "source": "model_front_vest__single_4_notch_pointed",
+  "vest_px": 106011,
+  "trousers_px": 183751
+ },
+ "front_vest__single_4_peak_pointed": {
+  "scale": 0.9987,
+  "dx": -2,
+  "dy": 2,
+  "shoes_head_match": 0.96,
+  "source": "model_front_vest__single_4_peak_pointed",
+  "vest_px": 105795,
+  "trousers_px": 184764
+ },
+ "front_vest__single_5_none_pointed": {
+  "scale": 0.9987,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.971,
+  "source": "model_front_vest__single_5_none_pointed",
+  "vest_px": 105716,
+  "trousers_px": 183826
+ },
+ "front_vest__single_5_none_straight": {
+  "scale": 0.9987,
+  "dx": -2,
+  "dy": 2,
+  "shoes_head_match": 0.968,
+  "source": "model_front_vest__single_5_none_straight",
+  "vest_px": 104137,
+  "trousers_px": 186579
+ },
+ "front_vest__single_5_notch_pointed": {
+  "scale": 0.9987,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.964,
+  "source": "model_front_vest__single_5_notch_pointed",
+  "vest_px": 105638,
+  "trousers_px": 184498
+ },
+ "front_vest__single_5_peak_pointed": {
+  "scale": 0.998,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.965,
+  "source": "model_front_vest__single_5_peak_pointed",
+  "vest_px": 105784,
+  "trousers_px": 184592
+ },
+ "front_vest__single_6_none_pointed": {
+  "scale": 0.998,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.973,
+  "source": "model_front_vest__single_6_none_pointed",
+  "vest_px": 106128,
+  "trousers_px": 183914
+ },
+ "front_vest__single_6_none_straight": {
+  "scale": 0.9987,
+  "dx": 0,
+  "dy": 2,
+  "shoes_head_match": 0.968,
+  "source": "model_front_vest__single_6_none_straight",
+  "vest_px": 106369,
+  "trousers_px": 184411
+ },
+ "front_vest__single_6_notch_pointed": {
+  "scale": 0.9987,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.955,
+  "source": "model_front_vest__single_6_notch_pointed",
+  "vest_px": 105831,
+  "trousers_px": 184371
+ },
+ "front_vest__single_6_peak_pointed": {
+  "scale": 0.998,
+  "dx": -1,
+  "dy": 2,
+  "shoes_head_match": 0.966,
+  "source": "model_front_vest__single_6_peak_pointed",
+  "vest_px": 106649,
+  "trousers_px": 183757
  }
 }

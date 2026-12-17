@@ -20,10 +20,10 @@ import ghostLayout from './assets/ghost_report.json';
 
 // Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own); 'ghost/back' is
 // the garment from behind (jacket__<vent>, trousers__<fit>_<cuffs>_<backPockets>); 'views' the model's other sides.
-const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/views/*.webp', './assets/views/*.png'], { eager: true, query: '?url', import: 'default' });
+const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/views/*.webp', './assets/views/*.png', './assets/ghost/vest/*.webp', './assets/ghost/vest/*.png'], { eager: true, query: '?url', import: 'default' });
 const urlFor = (set, key, ext) => urls[`./assets/${set}/${key}.${ext}`];
 // where the buttons are in each picture: [[x, y, r], ...] per key (tools/find_buttons.py)
-const buttonFiles = import.meta.glob(['./assets/suits/buttons.json', './assets/ghost/buttons.json', './assets/ghost/back/buttons.json'], { eager: true, import: 'default' });
+const buttonFiles = import.meta.glob(['./assets/suits/buttons.json', './assets/ghost/buttons.json', './assets/ghost/back/buttons.json', './assets/views/buttons.json', './assets/ghost/vest/buttons.json'], { eager: true, import: 'default' });
 const buttonsFor = (set, key) => buttonFiles[`./assets/${set}/buttons.json`]?.[key] ?? null;
 
 // --- tuning knobs ---------------------------------------------------------
@@ -285,12 +285,14 @@ function raw(set, key) {
     if (c) {
       const d = pixels(c).data;
       for (let p = 0; p < w * h; p++) parts[p] = d[p * 4];
-    } else if (ghost) {
+    } else if (ghost && set !== 'ghost/vest') { // (the waistcoat's picture is all waistcoat)
       const x0 = Math.round((ghostLayout.split * w) / ghostLayout.width);
       for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
     }
     if (!ghost) outlineToCloth(img, mask, parts);
-    return { w, h, img, mask, parts, restored, set, buttons: buttonsFor(set, key) };
+    // in the waistcoat's pictures from behind (and in the garment view) G is the satin back: painted as a lining
+    const gLining = ghost || key === 'back_vest';
+    return { w, h, img, mask, parts, restored, set, buttons: buttonsFor(set, key), gLining };
   });
 }
 
@@ -374,9 +376,9 @@ function outlineToCloth(img, mask, parts) {
     if (clothAround(p % w, (p / w) | 0) >= 17) { m[i] = 255; parts[p] = parts[p - 1] || parts[p + 1] || parts[p - w]; }
   }
 }
-const finish = ({ w, h, img, mask, parts, restored, set, buttons = null }) => {
+const finish = ({ w, h, img, mask, parts, restored, set, buttons = null, gLining = false }) => {
   const shade = shadeMap(img, mask);
-  return { w, h, img, mask, shade, parts, restored, set, buttons, soft: null };
+  return { w, h, img, mask, shade, parts, restored, set, buttons, gLining, soft: null };
 };
 
 /**
@@ -475,40 +477,76 @@ function grow(src, w, h, r) {
  * man in the same place (other fit, pleats or hem). The jacket, its soft edge (4 px) and everything above the belt
  * stay the jacket picture's own; so do the hands, unless they touch the legs.
  */
-export function loadDressed(base, legsKey, beltBottom) {
-  const id = `${base.set}/${base.key}+${legsKey}`;
+export function loadDressed(base, legsKey, beltBottom, vestKey = null) {
+  const id = `${base.set}/${base.key}+${legsKey ?? ''}+${vestKey ?? ''}`;
   return remember(
     id,
     () =>
-      Promise.all([raw(base.set, base.key), raw('views', legsKey)]).then(([J, T]) => {
+      Promise.all([raw(base.set, base.key), legsKey ? raw('views', legsKey) : null, vestKey ? raw('views', vestKey) : null]).then(([J, T, V]) => {
         const { w, h } = J;
         const n = w * h;
-        const jm = J.mask.data, tm = T.mask.data;
-        const jacket = new Uint8Array(n), legs = new Uint8Array(n);
-        for (let p = 0; p < n; p++) {
-          const cloth = jm[p * 4] > 127;
-          if (cloth && J.parts[p] < 128) jacket[p] = 1;
-          else if (cloth || tm[p * 4] > 127) legs[p] = 1;
-        }
-        // the jacket's lowest row in each column: the legs start below it
-        const lowest = new Int32Array(w).fill(-1);
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (jacket[y * w + x]) lowest[x] = y;
-        const nearJacket = grow(jacket, w, h, 4);
-        const zone = grow(legs, w, h, 3);
+        const jm = J.mask.data;
         const img = new ImageData(new Uint8ClampedArray(J.img.data), w, h);
         const mask = new ImageData(new Uint8ClampedArray(jm), w, h);
         const parts = J.parts.slice();
-        const io = img.data, mo = mask.data, ti = T.img.data;
-        for (let y = beltBottom + 1; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const p = y * w + x;
-            if (!zone[p] || nearJacket[p] || y <= lowest[x]) continue;
-            const i = p * 4;
-            for (let c = 0; c < 4; c++) { io[i + c] = ti[i + c]; mo[i + c] = tm[i + c]; }
-            parts[p] = 255;
+        const io = img.data, mo = mask.data;
+        // the top garment: the jacket (or the waistcoat, with the jacket off; its satin back is G)
+        const jacket = new Uint8Array(n);
+        for (let p = 0; p < n; p++) if ((jm[p * 4] > 127 && J.parts[p] < 128) || (J.gLining && jm[p * 4 + 1] > 127)) jacket[p] = 1;
+        if (T) {
+          const tm = T.mask.data;
+          const legs = new Uint8Array(n);
+          for (let p = 0; p < n; p++) if (!jacket[p] && (jm[p * 4] > 127 || tm[p * 4] > 127)) legs[p] = 1;
+          // the jacket's lowest row in each column: the legs start below it
+          const lowest = new Int32Array(w).fill(-1);
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (jacket[y * w + x]) lowest[x] = y;
+          const nearJacket = grow(jacket, w, h, 4);
+          const zone = grow(legs, w, h, 3);
+          const ti = T.img.data;
+          for (let y = beltBottom + 1; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const p = y * w + x;
+              if (!zone[p] || nearJacket[p] || y <= lowest[x]) continue;
+              const i = p * 4;
+              for (let c = 0; c < 4; c++) { io[i + c] = ti[i + c]; mo[i + c] = tm[i + c]; }
+              parts[p] = 255;
+            }
           }
         }
-        return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set, buttons: J.buttons });
+        let buttons = J.buttons;
+        if (V) {
+          // The waistcoat under the jacket: where the jacket's front opening (row by row, the run of non-jacket
+          // pixels around the tie, closed by the jacket on both sides) shows what the waistcoat picture has as
+          // waistcoat (same man, same place), that picture's pixel is taken, with its dark outline. Where the
+          // fronts overlap (the buttoned point) there is no opening and nothing is taken.
+          const vm = V.mask.data, vi = V.img.data;
+          const vest = new Uint8Array(n);
+          for (let p = 0; p < n; p++) if (vm[p * 4] > 127 && V.parts[p] < 128) vest[p] = 1;
+          const vestNear = grow(vest, w, h, 1);
+          const took = new Uint8Array(n);
+          const cx = w >> 1;
+          for (let y = 0; y < h; y++) {
+            const r = y * w;
+            if (jacket[r + cx]) continue;
+            let a = cx, b = cx;
+            while (a > 0 && !jacket[r + a - 1] && cx - a < 320) a--;
+            while (b < w - 1 && !jacket[r + b + 1] && b - cx < 320) b++;
+            if (a === 0 || b === w - 1 || !jacket[r + a - 1] || !jacket[r + b + 1]) continue; // not closed: below the jacket
+            for (let x = a; x <= b; x++) {
+              const p = r + x;
+              if (!vestNear[p] || V.parts[p] > 127) continue;
+              const i = p * 4;
+              // its outline pixels only where darker than what is there (the shirt), never lighter
+              if (!vest[p] && Math.max(vi[i], vi[i + 1], vi[i + 2]) >= Math.max(io[i], io[i + 1], io[i + 2])) continue;
+              for (let c = 0; c < 4; c++) { io[i + c] = vi[i + c]; mo[i + c] = vm[i + c]; }
+              parts[p] = 0;
+              took[p] = 1;
+            }
+          }
+          const shown = (V.buttons ?? []).filter(([x, y]) => took[Math.round(y) * w + Math.round(x)]);
+          if (shown.length) buttons = [...(buttons ?? []), ...shown];
+        }
+        return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set, buttons, gLining: J.gLining });
       }),
   );
 }
@@ -977,7 +1015,7 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
   const soft = (fabJ && fabJ.pattern) || (fabT && fabT.pattern) ? softOf(data) : null; // only stripes and checks drape
   const two = fabT !== fabJ;
   const tl = tie.color ? lin3(tie.color) : null;
-  const silk = !data.set.startsWith('ghost'); // a tie (in the garment view G is the lining, painted flat)
+  const silk = !data.gLining; // a tie (where G is a lining, the garment view and the waistcoat's back: flat)
   const cj = [0, 0, 0];
   const ct = [0, 0, 0];
 

@@ -71,14 +71,30 @@ def waistband(a, fabric, fg):
     cloth = float(np.median(lum[yb + 20, L + 10:R - 10]))
     # the first row, going down, that is nearer the cloth than the shirt above it (the strongest edge found the
     # tabs' top edges, inside the waistband)
+    # (the tie is skipped: its dark red read as the waistband's top, and the shirt beside its tip became cloth)
+    rgb = a[..., :3].astype(int)
+    tie = ndi.binary_dilation(rgb[..., 0] - np.maximum(rgb[..., 1], rgb[..., 2]) > 30, iterations=2)
+    free = ~tie[y0:y0 + 8, cols]
+    shirt_all = float(np.percentile(lum[y0:y0 + 8, cols][free], 80))
+    shirts = {}
     for x in cols:
-        shirt = float(np.percentile(lum[y0:y0 + 8, x], 80))
-        below = np.where(lum[y0:y1, x] < (shirt + cloth) / 2)[0]
+        t8 = ~tie[y0:y0 + 8, x]
+        shirt = shirts[x] = float(np.percentile(lum[y0:y0 + 8, x][t8], 80)) if t8.sum() >= 3 else shirt_all
+        below = np.where((lum[y0:y1, x] < (shirt + cloth) / 2) & ~tie[y0:y1, x])[0]
         top[x] = y0 + (below[0] if len(below) else y1 - y0)
     top[cols] = np.round(ndi.median_filter(top[cols].astype(float), size=31, mode="nearest")).astype(int)
     yy = np.arange(H)[:, None]
     above = (yy < top[None, :]) & (top[None, :] >= 0)
     fabric = fabric & ~above
+    # the dark rows the smoothed cut passed over, just above this column's cloth, are cloth too (not the lit top
+    # edge above them: it cannot be told from the shirt's shadow where the shirt blouses over the waistband)
+    for x in cols:
+        y = top[x]
+        while y < top[x] + 6 and y < H and not fabric[y, x] and fg[y, x] and not tie[y, x]:
+            y += 1  # (down to this column's cloth)
+        if y >= H or not fabric[y, x]:
+            continue
+        fabric[top[x]:y, x] = fg[top[x]:y, x] & ~tie[top[x]:y, x] & (lum[top[x]:y, x] < (shirts[x] + cloth) / 2)
     side = np.ones(W, bool)
     side[cols] = False
     fabric[: yb + 60, side] = False  # (the sleeves' shading beside the waist)
@@ -109,6 +125,18 @@ def buckles(a, fabric, yb, fg, top):
         inside = ~ndi.binary_dilation(frame, iterations=1) & (v[sl] < cloth * 1.25) & (sat[sl] < 25)
         fabric[sl] |= inside
     fabric &= ~frames
+    # the frames' boxes, for the page (whose outline fix must leave the metal alone): here a frame on the
+    # outline counts too (the back's left buckle)
+    edge_metal = near & (v > cloth + 40) & (sat < 30) & fg & (v < 248)
+    boxes = []
+    for m in (ndi.binary_dilation(frames, iterations=1), ndi.binary_closing(edge_metal, iterations=1)):
+        lab, _ = ndi.label(m)
+        for sl in ndi.find_objects(lab):
+            hgt, wid = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
+            box = [sl[1].start - 2, sl[0].start - 2, sl[1].stop + 1, sl[0].stop + 1]
+            inside = any(b[0] <= box[0] + 3 and b[2] >= box[2] - 3 and b[1] <= box[1] + 3 and b[3] >= box[3] - 3 for b in boxes)
+            if 8 <= hgt <= 45 and 3 <= wid <= 45 and not inside and sl[0].start < yb + 20:
+                boxes.append(box)
     # below the waistband's top edge, grey cloth-toned pixels joined to the cloth are cloth (the strap in a buckle
     # whose frame lies on the outline)
     yy = np.arange(fabric.shape[0])[:, None]
@@ -117,23 +145,42 @@ def buckles(a, fabric, yb, fg, top):
     lab, _ = ndi.label(cand & ~fabric)
     keep = np.unique(lab[ndi.binary_dilation(fabric, iterations=3)])  # (across the frame's bar, 1-3 px)
     fabric |= np.isin(lab, keep[keep > 0])
-    return fabric
+    return fabric, boxes
 
 
 def masks(a):
     _, fabric, tie, _, _ = pm.masks(a)
     fg, alpha = pv.silhouette(a)
     fabric, top, yb = waistband(a, fabric & fg, fg)
+    fg, alpha = fg.copy(), alpha.copy()
+    # a buckle's bar on the outline that the silhouette took for backdrop (grey metal, not white; the back's
+    # left buckle): put back, so the frame is whole and not a floating bottom bar
+    v = a.max(2).astype(np.float32)
+    sat = v - a.min(2)
+    cl = float(np.median(v[yb + 20:yb + 40][fabric[yb + 20:yb + 40]]))
+    zone = np.zeros_like(fg)
+    zone[yb - 10:yb + 31] = True  # (the buckles sit in the waistband; below it a light line runs down the outline)
+    m1, m2 = ndi.uniform_filter(v, 5), ndi.uniform_filter(v * v, 5)
+    sharp = np.sqrt(np.maximum(m2 - m1 * m1, 0)) > 20  # (a thin bar beside the dark strap, not a soft shadow)
+    bar = zone & ~fg & (v > cl + 40) & (v < 242) & (sat < 30) & sharp & ndi.binary_dilation(fg, iterations=3)
+    lab, _ = ndi.label(ndi.binary_closing(bar, iterations=1))
+    touch = np.unique(lab[ndi.binary_dilation(fg, iterations=1) & (lab > 0)])
+    for i, sl in enumerate(ndi.find_objects(lab)):
+        hgt, wid = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
+        if i + 1 in touch and 8 <= hgt <= 45 and wid <= 12:
+            piece = (lab[sl] == i + 1) & bar[sl]
+            fg[sl] |= piece
+            alpha[sl][piece] = 255
     tie &= fg
     holes = ndi.binary_fill_holes(fabric) & ~fabric & fg  # a deep crease, the strap inside a buckle
     lab, n = ndi.label(holes)
     if n:
         sizes = ndi.sum(holes, lab, range(1, n + 1))
         fabric |= np.isin(lab, [i + 1 for i, sz in enumerate(sizes) if sz < 400]) & (a.max(2) < 90)
-    fabric = buckles(a, fabric, yb, fg, top)
+    fabric, boxes = buckles(a, fabric, yb, fg, top)
     ring = fg & ndi.binary_dilation(~fg, iterations=2)
     edge = ring & ndi.binary_dilation(fabric, iterations=1)
-    return fabric, tie, edge, alpha, top, yb
+    return fabric, tie, edge, alpha, top, yb, boxes
 
 
 def belt_extent(base):
@@ -180,7 +227,7 @@ def views(files, report):
         im, info = pm.align_to(ref, pm.load(files[name]))
         a, fx, fy, sc = pv.refine(target, np.asarray(im))
         info.update(dx=info["dx"] + fx, dy=info["dy"] + fy, shoes_head_match=sc, source=name)
-        fabric, tie, edge, alpha, top, yb = masks(a)
+        fabric, tie, edge, alpha, top, yb, _ = masks(a)
         for fit in FITS:
             base_key = fitname.format(fit=fit)
             base = flat(VIEWS / f"{base_key}.webp")
@@ -195,7 +242,13 @@ def views(files, report):
             bottom = ndi.maximum_filter1d(bottom, 9)
             sp = lambda m: (lambda y: span(m, y) if m[y].any() else (None, None))
             A, AL = ease(a, [alpha], sp(fabric), sp(bm), y1 - EASE, y1)
-            F, T, E, _, _, _ = masks(A)  # (the masks of the eased picture itself)
+            F, T, E, _, _, _, boxes = masks(A)  # (the masks of the eased picture itself)
+            # below the buckles the picture's outline has a light line (the backdrop's light on the hip): see-through,
+            # so the page shows no light streak down the trousers' side
+            rim = np.zeros_like(F)
+            rim[yb + 31:y1 + 12] = True
+            rim &= ~F & ~T & (A.max(2) > 150) & ndi.binary_dilation(F, iterations=3) & (AL > 0)
+            AL = np.where(rim, 0, AL).astype(AL.dtype)
             key = f"{side}_adjusters__{fit}"
             parts = np.where(F, 255, 0).astype(np.uint8)
             Image.fromarray(np.dstack([A, AL]), "RGBA").save(VIEWS / f"{key}.webp", quality=88, method=6)
@@ -206,7 +259,8 @@ def views(files, report):
             xs = np.where(rows.any(0))[0]
             x0, x1 = int(xs.min()) - 6, int(xs.max()) + 6
             report[key] = dict(info, base=base_key, belt=[btop, bbot], waistband_top=int(yb),
-                               band=[int(y0), int(y1)], x=[x0, x1], bottom=[int(b) for b in bottom[x0:x1 + 1]])
+                               band=[int(y0), int(y1)], x=[x0, x1], bottom=[int(b) for b in bottom[x0:x1 + 1]],
+                               buckles=[[int(c) for c in b] for b in boxes])
             print(f"{key:28s} band {report[key]['band']} x {report[key]['x']} belt {btop}-{bbot} level {level} match {sc}")
 
 
@@ -238,6 +292,8 @@ def ghost_save(key, a, split, report, info):
     boxes = np.zeros_like(metal)
     for i, sl in enumerate(ndi.find_objects(lab)):
         hgt, wid = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
+        if wid < 10 and hgt > 24:
+            continue  # (a light line down the outline below a buckle, not a bar: the bars are 15-18 px tall)
         if 8 <= hgt <= 40 and wid <= 40 and ((lab[sl] == i + 1) & metal[sl]).sum() >= 15:  # (a frame, or one bar)
             frames[sl] |= (lab[sl] == i + 1) & metal[sl]
             boxes[max(0, sl[0].start - 3):sl[0].stop + 3, max(0, sl[1].start - 9):sl[1].stop + 9] = True  # (+ the tab's end)

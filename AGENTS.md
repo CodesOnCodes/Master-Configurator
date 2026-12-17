@@ -218,7 +218,12 @@ builds the images with AI.
   the buckles' metal frames are not cloth, the strap inside them is (`buckles`). Garment view: the front's whole
   trouser half comes from the adjusters picture (its jacket half is not used); the back lays the top band
   (58-110) on the vent/trousers picture; buckles the ghost tool's outline smoothing cut off are put back
-  (`ghost_save`). Known: a few light pixels beside the right buckle in the garment front.
+  (`ghost_save`; a thin light line down the outline below a buckle is not a bar: thin pieces over 24 px tall are
+  left out). The waistband's top skips the tie (its dark red read as the top, so the shirt beside the tie's tip
+  became cloth). A buckle's bar that the silhouette took for backdrop (the back's left buckle) is put back; below
+  the buckles, the outline's light line is made see-through. `adjusters.json` lists each picture's buckle frames
+  (`buckles`, boxes); the page's `outlineToCloth` leaves them alone (it turned the metal bar on the outline into
+  cloth). The band's fade never makes the trousers' own edge more see-through (it left a light rim).
 
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.

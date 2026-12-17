@@ -17,6 +17,7 @@
 // garment view, everything right of the report's `split` x (the jacket and trousers lie apart there).
 
 import ghostLayout from './assets/ghost_report.json';
+import adjusters from './assets/views/adjusters.json';
 
 // Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own); 'ghost/back' is
 // the garment from behind (jacket__<vent>, trousers__<fit>_<cuffs>_<backPockets>); 'views' the model's other sides.
@@ -292,7 +293,7 @@ function raw(set, key) {
       for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
     }
     if (key.startsWith('front_vest__') && c) fitVestHem(img, mask, parts);
-    if (!ghost) outlineToCloth(img, mask, parts);
+    if (!ghost) outlineToCloth(img, mask, parts, adjusters[key]?.buckles);
     // (the shadow under each arm the waistcoat's mask let go of: shirt, painted as its shading by shirtMap)
     const armpits = key.startsWith('front_vest__') || key === 'back_vest' ? new Uint8Array(img.width * img.height) : null;
     if (key.startsWith('front_vest__')) trimArmholes(mask, armpits);
@@ -519,7 +520,7 @@ function closeSlivers(img, mask) {
  * the cloth and the backdrop, above the shoes) are added to the mask as cloth's edge (R, and B: never lighter
  * than EDGE_SHADE), taking the jacket / trousers share of the cloth beside them.
  */
-function outlineToCloth(img, mask, parts) {
+function outlineToCloth(img, mask, parts, keepOut = null) {
   const { width: w, height: h, data: d } = img;
   const m = mask.data, n = w * h;
   const bg = new Uint8Array(n), cloth = new Uint8Array(n);
@@ -535,9 +536,14 @@ function outlineToCloth(img, mask, parts) {
   const h0 = Math.round(h * 0.45), h1 = Math.round(h * 0.62); // the hands' band
   const s0 = Math.round(h * SHIRT_TOP), s1 = Math.round(h * 0.4); // the shirt's front, between the lapels
   const nearCloth1 = grow(cloth, w, h, 1);
+  // (the side adjusters' buckles: a frame's bar on the outline is metal, not the cloth's outline)
+  const metal = new Uint8Array(n);
+  for (const [bx0, by0, bx1, by1] of keepOut ?? []) {
+    for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) metal[y * w + x] = 1;
+  }
   for (let p = 0; p < y1 * w; p++) {
     const i = p * 4;
-    if (!nearCloth[p] || m[i] > 127 || m[i + 1] > 0 || d[i + 3] === 0) continue;
+    if (!nearCloth[p] || metal[p] || m[i] > 127 || m[i + 1] > 0 || d[i + 3] === 0) continue;
     const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
     const x = p % w, y = (p / w) | 0;
     if (nearBg[p]) {
@@ -772,6 +778,7 @@ export function loadDressed(base, legsKey, beltBottom, vestKey = null, band = nu
               if (nearTop[p]) continue;
               const t = y <= yb ? 1 : 1 - (y - yb) / (BAND_FADE + 1);
               const i = p * 4;
+              if (t < 1 && di[i + 3] < io[i + 3]) continue; // (the fade never thins this picture's own edge: a light rim)
               for (let c = 0; c < 4; c++) io[i + c] = Math.round(io[i + c] * (1 - t) + di[i + c] * t);
               if (t >= 0.5) {
                 for (let c = 0; c < 4; c++) mo[i + c] = dm[i + c];

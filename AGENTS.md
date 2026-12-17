@@ -118,6 +118,12 @@ builds the images with AI.
   a sliver of his own cuff; its light rim and shadowed edge take the shirt colour, and holes or specks inside the
   cuff with shirt above and on both sides (or above and below) take the shirt around them; a hole under a cuff
   is filled only inside the cuff, never beside a narrower wrist.
+  Collar from behind: the dark-red tie hairline in the collar's fold is taken into the shirt (the seams step,
+  3 passes, also takes reddish dark pixels with the shirt on nearly every side). Another model's layer at the
+  collar (above 16% of the height): its pixels are shirt only if opaque with shirt just below (no specks on the
+  neck sides); its pale rim beside the shirt is blended half into the shirt colour; `mendCuffs` also fills layer
+  pixels in the collar rows with shirt below and on both sides. Known: with the jacket on, Models 2-6 still show
+  a small pointed corner of Model 1's collar end at the right (the back picture's own collar under his layer).
 - `closeSeeThrough` (jacket pictures only): the collar's left half and the left cuff that `process_model.py`
   made see-through are made opaque again and filled from the shirt around them (the browser keeps no colour
   under a transparent pixel). Each see-through piece is flooded whole (a piece cut short left backdrop specks
@@ -261,8 +267,7 @@ order sent as model_b to model_f). Known: they do not match the fronts well: the
 prompts per model are in `docs/prompts/model_back_prompts.md` (sections 9-13) if the owner remakes them. A tiny grey
 mark where the shirt collar meets the jacket collar at the back (in the AI picture itself). Order options `vent` (none /
 centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trousers step) are free (confirmed by the
-owner). Known: the back pictures keep the faint dark-red tie hairline at the back of the collar (it does not take the
-tie colour).
+owner). The faint dark-red tie hairline at the back of the collar now takes the shirt colour (see Shirt colour).
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - jacket pocket styles,
   inside/lining view (beyond the lining that shows at the front), shirt collars.

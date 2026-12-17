@@ -678,14 +678,16 @@ function shirtMap(data) {
     if (enough && (pure < 0.45 * piece.length || cy < 0.25)) for (const p of piece) keep[p] = 1;
   }
   // (the shirt's own drawn seams and deep creases, darker than shirt shading, lying inside the shirt)
-  {
+  for (let pass = 0; pass < 3; pass++) { // (again: a line a few pixels thick is mostly shirt round it only then)
     const around = countNear(keep, w, h, 2);
     const add = [];
     for (let p = y0 * w; p < y1 * w; p++) {
       const i = p * 4;
       if (keep[p] || d[i + 3] < 200 || m[i] > 100 || m[i + 1] > 100) continue;
       const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
-      if (mx >= 40 && mx - mn <= 0.12 * mx + 6 && around(p % w, (p / w) | 0) >= 13) add.push(p);
+      // (and the collar's fold line from behind, tinted dark red by the tie in the photo: shirt inside the shirt)
+      const reddish = mx === d[i] && mx < 200 && mx - mn <= 0.45 * mx && m[i + 1] === 0;
+      if (mx >= 40 && (mx - mn <= 0.12 * mx + 6 || reddish) && around(p % w, (p / w) | 0) >= (reddish ? 14 : 13)) add.push(p);
     }
     for (const p of add) keep[p] = 1;
   }
@@ -980,7 +982,8 @@ let TIE_W = 1024;
  * Another model's hands come with a sliver of their own cuff, and his wrist is not as wide as Model 1's: in the
  * cuffs' band a few pixels can be left as holes (backdrop) or dark specks inside the cuff. A hole or speck with
  * shirt just above it and on both sides in its row, or a pixel of the layer's with shirt just above and below it
- * (its own cuff's shadow), takes the shirt around it (a little darker: the cuff's edge).
+ * (its own cuff's shadow), takes the shirt around it (a little darker: the cuff's edge). At the collar, a notch
+ * of the layer's skin cut into this picture's collar (collar below it and on both sides) is collar.
  * "Shirt" is this picture's shirt and the pixels of the layer's cuff painted as shirt (`touched` 2), or, for the
  * photo's own white, the layer's light neutral pixels beside this picture's shirt.
  */
@@ -988,8 +991,10 @@ function mendCuffs(o, data, touched, coloured) {
   const { w, h } = data;
   const { w8, near } = shirtMap(data);
   const y0 = Math.round(h * CUFF_TOP), y1 = Math.round(h * CUFF_BOTTOM);
+  const c0 = Math.round(h * SHIRT_TOP), c1 = Math.round(h * 0.16); // the collar's rows
   const isShirt = new Uint8Array(w * h);
-  for (let p = y0 * w; p < y1 * w; p++) {
+  for (let p = c0 * w; p < y1 * w; p++) {
+    if (p === c1 * w) p = y0 * w;
     if (w8[p] || touched[p] === 2) { isShirt[p] = 1; continue; }
     if (coloured || !touched[p] || !near[p]) continue;
     const i = p * 4, mx = Math.max(o[i], o[i + 1], o[i + 2]), mn = Math.min(o[i], o[i + 1], o[i + 2]);
@@ -1027,6 +1032,34 @@ function mendCuffs(o, data, touched, coloured) {
     for (let f = 0; f < fill.length; f += 4) {
       const p = fill[f], i = p * 4;
       o[i] = fill[f + 1] * 0.9; o[i + 1] = fill[f + 2] * 0.9; o[i + 2] = fill[f + 3] * 0.9; o[i + 3] = 255;
+      isShirt[p] = 1;
+    }
+  }
+  // the collar from behind: where the layer's neck meets this picture's collar, a notch of his skin (or a dark
+  // speck) cut into the collar, with collar below it and on both sides, is collar
+  for (let pass = 0; pass < 6; pass++) {
+    const fill = [];
+    for (let y = c0; y < c1 - 3; y++) {
+      for (let x = 4; x < w - 4; x++) {
+        const p = y * w + x;
+        if (isShirt[p] || touched[p] !== 1) continue;
+        let dn = false, lf = false, rt = false;
+        for (let r = 1; r <= 3 && !dn; r++) dn = isShirt[p + r * w] === 1;
+        for (let r = 1; r <= 6 && !lf; r++) lf = isShirt[p - r] === 1;
+        for (let r = 1; r <= 6 && !rt; r++) rt = isShirt[p + r] === 1;
+        if (!(dn && lf && rt)) continue;
+        let r0 = 0, r1 = 0, r2 = 0, k = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const q = p + dy * w + dx;
+          if (isShirt[q]) { r0 += o[q * 4]; r1 += o[q * 4 + 1]; r2 += o[q * 4 + 2]; k++; }
+        }
+        if (k) fill.push(p, r0 / k, r1 / k, r2 / k);
+      }
+    }
+    if (!fill.length) break;
+    for (let f = 0; f < fill.length; f += 4) {
+      const p = fill[f], i = p * 4;
+      o[i] = fill[f + 1]; o[i + 1] = fill[f + 2]; o[i + 2] = fill[f + 3]; o[i + 3] = 255;
       isShirt[p] = 1;
     }
   }
@@ -1296,17 +1329,33 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
     const sc = lin3(shirt.color);
     const { w8, lum, white, near, near2 } = sh;
     const cuffA = Math.round(h * CUFF_TOP) * w, cuffB = Math.round(h * CUFF_BOTTOM) * w; // the cuffs' band
+    const collarEnd = Math.round(h * 0.16) * w; // the collar's rows end here
     for (let p = 0, i = 0; p < w * h; p++, i += 4) {
       if (touched && touched[p]) {
         // the layer's own shirt (light, neutral, opaque), next to this picture's shirt
         // (also the light, slightly warm rim of the layer's cuff, and its shadowed lower edge (neutral, or in the
         // cuffs' band very dark or a warm grey): the shirt's shading, not specks of another shirt; skin is warmer)
         if (!near[p] || o[i + 3] < 200) continue;
+        if (p < collarEnd) {
+          // (at the neck: only just above the collar, never up the sides of his neck nor on its soft outline)
+          if (o[i + 3] < 250) continue;
+          let below = false;
+          for (let r = 1; r <= 3 && !below; r++) below = p + r * w < w * h && w8[p + r * w] > 0;
+          if (!below) continue;
+        }
         const mx = Math.max(o[i], o[i + 1], o[i + 2]), mn = Math.min(o[i], o[i + 1], o[i + 2]);
         const shirtLike = (mx >= 140 && mx - mn <= 0.1 * mx + 6) || (mx >= 185 && mx - mn <= 0.17 * mx) ||
           (near2[p] && (mx - mn <= 0.1 * mx + 5 ||
             (p >= cuffA && p < cuffB && (mx < 60 || (mx >= 75 && mx - mn <= 0.26 * mx)))));
-        if (!shirtLike) continue;
+        if (!shirtLike) {
+          // (where the layer's skin meets this shirt, its light edge pixels are part skin, part its own collar
+          // or cuff: half shirt colour, so no pale rim runs along the neckline)
+          if (near2[p] && mx >= 190 && mx - mn <= 0.3 * mx) {
+            const l = Math.min(1.06, (0.2126 * TO_LIN[o[i]] + 0.7152 * TO_LIN[o[i + 1]] + 0.0722 * TO_LIN[o[i + 2]]) / white);
+            for (let c = 0; c < 3; c++) o[i + c] = (o[i + c] + toSrgb(sc[c] * l)) / 2;
+          }
+          continue;
+        }
         const l = Math.min(1.06, (0.2126 * TO_LIN[o[i]] + 0.7152 * TO_LIN[o[i + 1]] + 0.0722 * TO_LIN[o[i + 2]]) / white);
         for (let c = 0; c < 3; c++) o[i + c] = toSrgb(sc[c] * l);
         touched[p] = 2; // (now shirt)

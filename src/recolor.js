@@ -290,6 +290,7 @@ function raw(set, key) {
       const x0 = Math.round((ghostLayout.split * w) / ghostLayout.width);
       for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
     }
+    if (key.startsWith('front_vest__') && c) fitVestHem(img, mask, parts);
     if (!ghost) outlineToCloth(img, mask, parts);
     // (the shadow under each arm the waistcoat's mask let go of: shirt, painted as its shading by shirtMap)
     const armpits = key.startsWith('front_vest__') || key === 'back_vest' ? new Uint8Array(img.width * img.height) : null;
@@ -301,6 +302,78 @@ function raw(set, key) {
     const vestTop = key.startsWith('front_vest__');
     return { w, h, img, mask, parts, restored, set, buttons: buttonsFor(set, key), gLining, armpits, vestTop };
   });
+}
+
+/**
+ * The waistcoat's pictures (front): the seam between waistcoat and trousers in `parts.png` misses the hem by a few
+ * px (5-14 px low along the sides, cutting the pointed tips flat), which shows when the two are cut from different
+ * cloths. Near the file's seam (18 px above to 12 px below) the hem is the brightness drop from the waistcoat's edge
+ * to the shadow under it; per run of columns, the path of strongest drops (moving at most 3 px a column, each px
+ * of move costing a little) is the new seam: waistcoat above, trousers from it down.
+ */
+function fitVestHem(img, mask, parts) {
+  const { width: w, height: h, data: d } = img, m = mask.data;
+  const UP = 18, DN = 12, R = UP + DN + 1, STEP = 3, ytop = Math.ceil(h * 0.3);
+  const L = (x, y) => { const i = (y * w + x) * 4; return Math.max(d[i], d[i + 1], d[i + 2]); };
+  const cloth = (x, y) => m[(y * w + x) * 4] > 127;
+  const B = new Int32Array(w).fill(-1);
+  for (let x = 0; x < w; x++) {
+    let y = ytop;
+    while (y < h && !(parts[y * w + x] > 127 && cloth(x, y))) y++;
+    if (y >= h - DN - 1 || y - UP < 4) continue;
+    let vest = 0; // (only where the waistcoat lies right above: not the trousers' sides below its own)
+    for (let k = 1; k <= 8; k++) if (cloth(x, y - k) && parts[(y - k) * w + x] < 128) vest++;
+    if (vest === 8) B[x] = y;
+  }
+  const edge = (x, y) => (L(x, y - 1) + L(x, y - 2) + L(x, y - 3)) / 3 - (L(x, y) + L(x, y + 1)) / 2;
+  for (let x = 0; x < w; ) {
+    if (B[x] < 0) { x++; continue; }
+    let x1 = x;
+    while (x1 < w && B[x1] >= 0) x1++;
+    const n = x1 - x, cost = new Float64Array(n * R), back = new Int8Array(n * R);
+    for (let i = 0; i < n; i++) {
+      const xx = x + i, off = i ? B[xx] - B[xx - 1] : 0;
+      for (let r = 0; r < R; r++) {
+        const y = B[xx] - UP + r;
+        const e = cloth(xx, y) && cloth(xx, y - 1) ? edge(xx, y) : -50;
+        if (!i) { cost[r] = e; continue; }
+        let best = -Infinity, bj = 0;
+        for (let dd = -STEP; dd <= STEP; dd++) {
+          const j = r + off + dd;
+          if (j < 0 || j >= R) continue;
+          const v = cost[(i - 1) * R + j] - 1.5 * Math.abs(dd);
+          if (v > best) { best = v; bj = j; }
+        }
+        if (best === -Infinity) { // (the file's seam jumps more than the band: the path starts afresh)
+          for (let j = 0; j < R; j++) if (cost[(i - 1) * R + j] > best) { best = cost[(i - 1) * R + j]; bj = j; }
+        }
+        cost[i * R + r] = best + e; back[i * R + r] = bj;
+      }
+    }
+    let r = 0;
+    for (let k = 1; k < R; k++) if (cost[(n - 1) * R + k] > cost[(n - 1) * R + r]) r = k;
+    const H = new Int32Array(n);
+    for (let i = n - 1; i >= 0; i--) { H[i] = B[x + i] - UP + r; r = back[i * R + r]; }
+    // at the side corners the hem rises gently to the side: the outer 10 columns go no lower than the one inside
+    // them (the path was dragged down the trousers' outer edge there) and at most 2 px higher (or up the side edge)
+    const near = (v, inner) => Math.max(inner - 2, Math.min(inner + 1, v));
+    for (let i = Math.min(n - 2, 9); i >= 0; i--) H[i] = near(H[i], H[i + 1]);
+    for (let i = Math.max(1, n - 10); i < n; i++) H[i] = near(H[i], H[i - 1]);
+    for (let i = 0; i < n; i++) {
+      const xx = x + i;
+      for (let y = B[xx] - UP; y <= B[xx] + DN; y++) if (cloth(xx, y)) parts[y * w + xx] = y < H[i] ? 0 : 255;
+    }
+    // the outline columns beyond each end (no waistcoat run above them) kept the file's low seam: trousers from
+    // the end's seam down
+    for (const [xe, hy, dir] of [[x, H[0], -1], [x1 - 1, H[n - 1], 1]]) {
+      for (let k = 1; k <= 6; k++) {
+        const xx = xe + dir * k;
+        if (xx < 0 || xx >= w || B[xx] >= 0) break;
+        for (let y = hy; y <= hy + 40 && y < h; y++) if (parts[y * w + xx] < 128) parts[y * w + xx] = 255;
+      }
+    }
+    x = x1;
+  }
 }
 
 /**

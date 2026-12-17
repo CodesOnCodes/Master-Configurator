@@ -187,6 +187,12 @@ builds the images with AI.
   with its visible buttons. Jacket on, back: the jacket hides it. G is painted as a lining (flat) where
   `gLining` (ghost pictures, `back_vest`). The Waistcoat step and any waistcoat choice take the jacket off,
   from the front, framed as the Jacket step. Garment view: a third piece between jacket and trousers.
+- The waistcoat's hem (`fitVestHem` in `recolor.js`, `front_vest__` pictures; browser only, the parts files are
+  unchanged): the files' seam between waistcoat and trousers ran 5-14 px low along the sides and cut the pointed
+  tips flat (seen only when the two are cut from different cloths). Within 18 px above to 12 px below that seam
+  the new seam follows the hem's brightness drop (waistcoat edge to the shadow under it; a path moving at most
+  3 px a column); at the side corners the outer columns stay level with the ones inside, and the trousers'
+  outline columns just beyond them take the trousers from the corner down.
 - Known: the owner's on-model double-breasted waistcoats show 8 buttons (4 rows), the product shots and the
   option 6 (`find_buttons.py` counts 8 there). Redo the 4 on-model double pictures with 3 rows if wanted.
 

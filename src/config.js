@@ -183,7 +183,7 @@ export const OPTIONS = {
     values: [v('jetted', 'Jetted'), v('flap', 'Flap')],
   },
   cuffs: { label: 'Hems', type: 'choice', default: 'no', preview: true, values: [v('no', 'Plain hem'), v('yes', 'Cuffed')] },
-  // side adjusters: a buckled tab on each side of the waistband, worn without a belt (tools/process_adjusters.py)
+  // side adjusters: a buckled tab on each side of the waistband, worn without a belt (tools/process_adjusters.py); free, confirmed by the owner
   waistband: { label: 'Waistband', type: 'choice', default: 'loops', preview: true, values: [v('loops', 'Belt loops'), v('adjusters', 'Side adjusters')] },
   vest: {
     label: 'Waistcoat',

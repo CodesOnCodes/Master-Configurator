@@ -201,8 +201,8 @@ builds the images with AI.
 
 ## Side adjusters (waistband)
 - Order option `waistband` (`src/config.js`, Trousers step, after Pleats): `loops` (belt loops, default) or
-  `adjusters` (side adjusters: a buckled tab each side, no belt or loops). Free for now: NOT yet confirmed by
-  the owner. In the order spec and summary; changing it takes the jacket off, like fit and hems.
+  `adjusters` (side adjusters: a buckled tab each side, no belt or loops). Free (confirmed by
+  the owner). In the order spec and summary; changing it takes the jacket off, like fit and hems.
 - Pictures from the owner's 4 images by `tools/process_adjusters.py` (`npm run adjusters -- "<folder>"`; needs
   `npm run views` and the ghost sets first): `src/assets/views/{front,back}_adjusters__{regular,slim}` (webp +
   mask + parts, lined up with `front_trousers__regular_none_no` / `back_trousers__regular_no_jetted`) and
@@ -311,7 +311,7 @@ prompts per model are in `docs/prompts/model_back_prompts.md` (sections 9-13) if
 mark where the shirt collar meets the jacket collar at the back (in the AI picture itself). Order options `vent` (none /
 centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trousers step) are free (confirmed by the
 owner). The faint dark-red tie hairline at the back of the collar now takes the shirt colour (see Shirt colour).
-Side adjusters (waistband option): done, from the owner's 4 images (see Side adjusters); free until the owner sets a price.
+Side adjusters (waistband option): done, from the owner's 4 images (see Side adjusters); free (confirmed by the owner).
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - jacket pocket styles,
   inside/lining view (beyond the lining that shows at the front), shirt collars.

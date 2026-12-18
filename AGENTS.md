@@ -257,6 +257,9 @@ builds the images with AI.
 
 ## Commands
 - `npm install`, then `npm run dev` (http://localhost:5173)
+- `tools/ad/genz/make.sh`: the Gen Z advert (`genz.mp4`, 1080x1920, about 54 s, not committed): suit states rendered as
+  cut-outs by the app's own painter (`stills.cjs`), clips of the turn, tailoring, garment and phone (`clips.cjs`), cut on a
+  140 BPM grid (`plan.py`) with kinetic type and flash / glitch cuts (`edit.py`) to a synthesised phonk beat (`music.py`).
 - `tools/ad/make.sh`: the advert video (`tools/ad/ad.mp4`, not committed): the real configurator filmed by a script
   (`ad.cjs`: title cards, captions, a gold cursor), page clock slowed 5x while filming for smooth motion, and a
   synthesised piano-and-strings score (`music.py`). Change the scenes or captions in `ad.cjs`.

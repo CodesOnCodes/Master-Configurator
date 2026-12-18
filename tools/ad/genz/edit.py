@@ -122,14 +122,14 @@ def shot(b0, b1, **fx):
 # 1. INTRO (0-8): black, words on the beat, then the hero in the dark
 @shot(0, 2)
 def _(c, t, tb, b):
-    c.paste(bg(BLACK)); slam(c, 'POV:', t, W / 2, H / 2, 260, fill=LIME, dur=0.18)
-WORDS = [('you', 2), ('designed', 2.5), ('your own', 3), ('suit', 3.5)]
+    c.paste(bg(BLACK)); slam(c, 'MADE TO', t, W / 2, H / 2 - 120, 190, fill=LIME, dur=0.18); slam(c, 'MEASURE.', t - BEAT, W / 2, H / 2 + 100, 190, fill=LIME, dur=0.18)
+WORDS = [('your', 2), ('cloth.', 2.5), ('your', 3), ('cut.', 3.5)]
 @shot(2, 6)
 def _(c, t, tb, b):
     c.paste(bg(BLACK))
     for i, (w, bb) in enumerate(WORDS):
-        slam(c, w.upper(), (b - bb) * BEAT, W / 2, 620 + i * 210, 170 if w != 'suit' else 230, fill=IVORY if w != 'suit' else LIME, f=FONT_I if w == 'suit' else FONT)
-    if b >= 5: slam(c, 'FROM YOUR PHONE.', (b - 5) * BEAT, W / 2, 1500, 64, fill=GOLD, f=FONT_M, track=6)
+        slam(c, w.upper(), (b - bb) * BEAT, W / 2, 620 + i * 210, 170 if w != 'cut.' else 230, fill=IVORY if w != 'cut.' else LIME, f=FONT_I if w == 'cut.' else FONT)
+    if b >= 5: slam(c, 'DESIGNED ON YOUR PHONE.', (b - 5) * BEAT, W / 2, 1500, 64, fill=GOLD, f=FONT_M, track=6)
 @shot(6, 8)
 def _(c, t, tb, b):
     c.paste(gradient((10, 9, 8), (30, 26, 20))); z = 1.18 + 0.1 * tb / 2
@@ -157,7 +157,7 @@ for i, (fab, label) in enumerate(PATTERNS):
     def _(c, t, tb, b, fab=fab, label=label, i=i):
         c.paste(bg(BLACK)); man(c, 'f_' + fab, px=470 + 30 * (i % 2), py=640, z=2.9 + 0.25 * tb)
         slam(c, label, t, W / 2, 300, 140, fill=LIME if i % 2 else IVORY, f=FONT_I)
-        tag(c, 'NO CAP, IT\'S WOVEN', t - 0.1, W / 2, 1720, 40, fg=BLACK, bgc=GOLD)
+        tag(c, 'TRUE-TO-LIFE WEAVE', t - 0.1, W / 2, 1720, 40, fg=BLACK, bgc=GOLD)
 STUT = ['midnight', 'black', 'grey', 'charcoal', 'navy-chalk', 'glen', 'midnight', 'black']
 for i, fab in enumerate(STUT):  # half-beat stutter into the cut
     @shot(22 + i * 0.25, 22.25 + i * 0.25, punch=0.06, glitch=(i % 2 == 0))
@@ -170,8 +170,8 @@ for i, fab in enumerate(STUT):  # half-beat stutter into the cut
 def _(c, t, tb, b):
     cl = clip('tailor'); s = cl.marks['go'] - 0.15 + t * 1.25
     c.paste(bg(BLACK)); frame_of(c, cl.at(s), (14, 76, 999, 1907), 1.115, cy=H / 2 + 40)
-    slam(c, 'PICK THE CUT', t, W / 2, 200, 120, fill=LIME)
-    slam(c, 'WATCH IT GET TAILORED', t - 0.4, W / 2, 1760, 54, fill=BLACK, f=FONT_M)
+    slam(c, 'CHOOSE YOUR CUT', t, W / 2, 200, 120, fill=BLACK)
+    slam(c, 'TAILORED BEFORE YOUR EYES', t - 0.4, W / 2, 1760, 54, fill=BLACK, f=FONT_M)
 JACKETS = [('j_s1', '1 BUTTON'), ('j_s2p', 'PEAK LAPEL'), ('j_s3', '3 BUTTONS'), ('j_d4', 'DOUBLE-BREASTED'), ('j_d6', '6 BUTTONS · WIDE PEAK')]
 for i, (st, label) in enumerate(JACKETS):
     @shot(26 + i * 1.2, 27.2 + i * 1.2, punch=0.1, glitch=True)
@@ -190,8 +190,8 @@ for i, (fin, label) in enumerate(FIN):
     def _(c, t, tb, b, fin=fin, label=label, i=i):
         c.paste(bg(BLACK)); x, y, r = bx[2 + (i % 4)]
         man(c, 'b_' + fin, px=x + 30 * (1 if i % 2 else -1), py=y - 20, z=5.2 + 0.4 * tb)
-        slam(c, 'BUTTONS?', 0.5 if i else t, W / 2, 230, 130, fill=IVORY)
-        if fin == 'gold': slam(c, 'GOLD. SAY LESS.', t, W / 2, 1640, 110, fill=GOLD, f=FONT_I)
+        slam(c, 'THE BUTTONS', 0.5 if i else t, W / 2, 230, 130, fill=IVORY)
+        if fin == 'gold': slam(c, 'GOLD, NATURALLY.', t, W / 2, 1640, 110, fill=GOLD, f=FONT_I)
         else: tag(c, label, t, W / 2, 1700, 56, bgc=LIME)
 @shot(39, 40, punch=0.08, flash=True)
 def _(c, t, tb, b):
@@ -213,15 +213,15 @@ for i in range(8):
         c.paste(Image.new('RGB', (W, 10), LIME), (0, H // 2 - 5))
         slam(c, '13 SHIRTS', 0.5 if i else t, W / 2, 130, 100, fill=LIME)
         slam(c, '× 16 SILK TIES', 0.5 if i else t - 0.2, W / 2, 1800, 84, fill=LIME)
-        if i >= 6: tag(c, '208 COMBOS', (b - 46) * BEAT, W / 2, H / 2, 72, fg=BLACK, bgc=GOLD)
+        if i >= 6: tag(c, '208 COMBINATIONS', (b - 46) * BEAT, W / 2, H / 2, 64, fg=BLACK, bgc=GOLD)
 
 # 6. TURN (48-56): the real turn, then the three vents
 @shot(48, 54, flash=True)
 def _(c, t, tb, b):
     cl = clip('turn'); s = 0.15 + t * 1.05
     c.paste(bg(BLACK)); frame_of(c, cl.at(s), (14, 76, 999, 1907), 1.115, cy=H / 2 + 40)
-    slam(c, 'SPIN THE BLOCK', t, W / 2, 210, 120, fill=BLACK)
-    slam(c, 'FRONT ↔ BACK, LIVE', t - 0.6, W / 2, 1770, 60, fill=BLACK, f=FONT_M)
+    slam(c, 'SEE EVERY ANGLE', t, W / 2, 210, 120, fill=BLACK)
+    slam(c, 'FRONT AND BACK, LIVE', t - 0.6, W / 2, 1770, 60, fill=BLACK, f=FONT_M)
 VENTS = [('v_none', 'NO VENT'), ('v_centre', 'CENTRE VENT'), ('v_side', 'SIDE VENTS')]
 for i, (st, label) in enumerate(VENTS):
     @shot(54 + i * 2 / 3, 54 + (i + 1) * 2 / 3, punch=0.1, glitch=True)
@@ -250,7 +250,7 @@ for i, (st, label) in enumerate(VS):
         c.paste(bg((96, 24, 36)) if st in ('w_own', 'w_on') else bg(BLACK))
         outline(c, '3-PIECE', W / 2, 760, 330, GOLD, 4, 0.8)
         man(c, st, px=512, py=600, z=1.8 + 0.1 * tb, oy=80)
-        slam(c, 'THREE-PIECE ERA', 0.5 if i else t, W / 2, 190, 110, fill=GOLD, f=FONT_I)
+        slam(c, 'MAKE IT THREE-PIECE', 0.5 if i else t, W / 2, 190, 110, fill=GOLD, f=FONT_I)
         tag(c, label, t, W / 2, 1730, 56)
 
 # 9. MIX (72-76): jacket and trousers in different cloths, three side by side
@@ -262,7 +262,7 @@ def _(c, t, tb, b):
         k = ease_out((b - 72 - i * 0.5) * BEAT / 0.25)
         if k > 0: man(c, st, z=0.88, ox=(i - 1) * 340, oy=120 + 300 * (1 - k))
     slam(c, 'MIX THE CLOTHS', t, W / 2, 230, 120, fill=BLACK)
-    slam(c, 'JACKET ≠ TROUSERS', t - 0.3, W / 2, 360, 72, fill=(140, 110, 60), f=FONT_I)
+    slam(c, 'TWO CLOTHS, ONE SUIT', t - 0.3, W / 2, 360, 72, fill=(140, 110, 60), f=FONT_I)
 
 # 10. MODELS (76-84): one a beat, then all six
 MODELS = ['m_original', 'm_model_b', 'm_model_c', 'm_model_d', 'm_model_e', 'm_model_f']
@@ -299,11 +299,11 @@ def _(c, t, tb, b):
     frame_of(c, img, (32, 100, 1047, 900), 1.06, cy=860)          # the pieces
     frame_of(c, img, (20, 1815, 1060, 1905), 1.0, cy=1360)       # its cloth / lining bar, with the taps
     if t < 4 * BEAT:
-        slam(c, 'THE GARMENT VIEW', t, W / 2, 200, 104, fill=LIME); slam(c, 'ZOOM IN. EVERY. THREAD.', t - 0.5, W / 2, 1560, 62, fill=IVORY, f=FONT_M)
+        slam(c, 'THE GARMENT VIEW', t, W / 2, 200, 104, fill=LIME); slam(c, 'EVERY DETAIL, UP CLOSE', t - 0.5, W / 2, 1560, 62, fill=IVORY, f=FONT_M)
     elif t < 8.6 * BEAT:
-        slam(c, 'PICK YOUR LINING', t - 4 * BEAT, W / 2, 200, 110, fill=GOLD, f=FONT_I); slam(c, 'THE INSIDE MATTERS TOO', t - 4 * BEAT - 0.3, W / 2, 1560, 58, fill=IVORY, f=FONT_M)
+        slam(c, 'PICK YOUR LINING', t - 4 * BEAT, W / 2, 200, 110, fill=GOLD, f=FONT_I); slam(c, 'SEVEN LINING COLOURS', t - 4 * BEAT - 0.3, W / 2, 1560, 58, fill=IVORY, f=FONT_M)
     else:
-        slam(c, 'BACK VIEW, TOO', t - 8.6 * BEAT, W / 2, 200, 110, fill=LIME); slam(c, 'VENTS + BACK POCKETS', t - 8.6 * BEAT - 0.3, W / 2, 1560, 58, fill=IVORY, f=FONT_M)
+        slam(c, 'AND FROM BEHIND', t - 8.6 * BEAT, W / 2, 200, 110, fill=LIME); slam(c, 'VENTS + BACK POCKETS', t - 8.6 * BEAT - 0.3, W / 2, 1560, 58, fill=IVORY, f=FONT_M)
 
 # 12. THE PHONE (96-108): the real app in a hand-sized frame, price live
 @shot(96, 108, flash=True, punch=0.04)
@@ -324,7 +324,7 @@ def _(c, t, tb, b):
     c.paste(body, (px - bez, py - bez), body); c.paste(scr, (px, py), rrect_mask(pw, ph, 72))
     island = Image.new('RGBA', (180, 44), (0, 0, 0, 255)); island.putalpha(rrect_mask(180, 44, 22)); c.paste(island, (W // 2 - 90, py + 18), island)
     slam(c, 'ALL FROM YOUR PHONE', t, W / 2, 170, 96, fill=BLACK)
-    slam(c, 'LIVE PRICE. NO TAILOR VISIT.', t - 0.4, W / 2, 1720, 58, fill=BLACK, f=FONT_M)
+    slam(c, 'THE PRICE UPDATES AS YOU CHOOSE', t - 0.4, W / 2, 1720, 58, fill=BLACK, f=FONT_M)
 
 # 13. OUTRO (108-124): three hits, then the house
 HITS = [(108, 'DESIGNED'), (109.5, 'BY'), (111, 'YOU.')]

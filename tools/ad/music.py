@@ -31,18 +31,25 @@ prog = [([47, 54], [62, 66, 69, 73]),   # Bm9: B F# | D F# A C#
         ([43, 50], [62, 66, 71, 74]),   # Gmaj7
         ([42, 50], [62, 66, 69, 74]),   # D/F#
         ([45, 52], [61, 64, 69, 71])]   # Asus/add9
+# a second section for long films (every other 8 bars): G maj7 - A6 - F#m7 - Bm(add9)
+prog2 = [([43, 50], [62, 66, 69, 71]),
+         ([45, 52], [61, 64, 66, 69]),
+         ([42, 49], [61, 64, 69, 73]),
+         ([47, 54], [61, 62, 66, 69])]
 t = 0.6; bar = 0
 # opening: a single low swell and a high bell
 pad([35, 47, 54], 0.0, 6.0, 0.05); piano(78, 0.9, 0.18, 7, 0.3)
 t = 4.4
 while t < DUR - 7:
-    bass, top = prog[bar % 4]
+    bass, top = (prog2 if DUR > 120 and (bar // 8) % 2 == 1 else prog)[bar % 4]
     pad(bass + top[:2], t, BAR + 1.2, 0.035)
     piano(bass[0], t, 0.42, 6, -0.2); piano(bass[1], t + 0.02, 0.25, 6, -0.1)
     arp = top + [top[2] + 12] if bar % 2 == 0 else [top[3], top[1] + 12, top[2], top[0] + 12]
     for q, m in enumerate(arp[:4]):
         piano(m, t + 0.55 + q * BAR / 4.6, 0.26 + 0.06 * (q == 0), 5, 0.25 * (q - 1.5))
     if bar >= 4 and bar % 2 == 1: piano(top[3] + 12, t + BAR * 0.8, 0.16, 5, 0.4)
+    if DUR > 120 and (bar // 8) % 2 == 1:  # a slow high line over the second section
+        pad([top[3] + 12], t + 0.3, BAR * 0.95, 0.018)
     t += BAR; bar += 1
 # ending: D major 9, let ring
 end = t

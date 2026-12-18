@@ -127,8 +127,12 @@ builds the images with AI.
   3 passes, also takes reddish dark pixels with the shirt on nearly every side). Another model's layer at the
   collar (above 16% of the height): its pixels are shirt only if opaque with shirt just below (no specks on the
   neck sides); its pale rim beside the shirt is blended half into the shirt colour; `mendCuffs` also fills layer
-  pixels in the collar rows with shirt below and on both sides. Known: with the jacket on, Models 2-6 still show
-  a small pointed corner of Model 1's collar end at the right (the back picture's own collar under his layer).
+  pixels in the collar rows with shirt below and on both sides. From behind, in the collar's rows, the picture's
+  light collar end within 4 px of the jacket's collar gives way to the new model's skin (`person.back`): his collar
+  sits lower, and Model 1's pointed collar end showed above it. `collarMarks` (`back_jacket__` pictures, browser):
+  the photo's small grey mark at the collar's right end and the light collar pixels the cloth mask took there
+  (a dark chevron in any cloth but grey) become collar; cloth in the collar's rows not joined to the jacket below
+  is not cloth.
 - `closeSeeThrough` (jacket pictures only): the collar's left half and the left cuff that `process_model.py`
   made see-through are made opaque again and filled from the shirt around them (the browser keeps no colour
   under a transparent pixel). Each see-through piece is flooded whole (a piece cut short left backdrop specks
@@ -223,7 +227,9 @@ builds the images with AI.
   became cloth). A buckle's bar that the silhouette took for backdrop (the back's left buckle) is put back; below
   the buckles, the outline's light line is made see-through. `adjusters.json` lists each picture's buckle frames
   (`buckles`, boxes); the page's `outlineToCloth` leaves them alone (it turned the metal bar on the outline into
-  cloth). The band's fade never makes the trousers' own edge more see-through (it left a light rim).
+  cloth). The band's fade never makes the trousers' own edge more see-through (it left a light rim). The thin grey
+  line along the front waistband's top is the shirt's shadow and stays shirt (taking it as the waistband's lit
+  edge painted a pale staircase into the shirt; tried and dropped).
 
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.
@@ -312,8 +318,8 @@ Front / Back and Jacket on / off views: done, from the owner's 14 images (`npm r
 section). The other models' backs: in, from the owner's 5 images, used as sent at the owner's request (taken in the
 order sent as model_b to model_f). Known: they do not match the fronts well: the same full wavy dark hair on all five
 (Model 4's front hair is brown, Model 6's short and straight) and hands only a little lighter than Model 1's. Better
-prompts per model are in `docs/prompts/model_back_prompts.md` (sections 9-13) if the owner remakes them. A tiny grey
-mark where the shirt collar meets the jacket collar at the back (in the AI picture itself). Order options `vent` (none /
+prompts per model are in `docs/prompts/model_back_prompts.md` (sections 9-13) if the owner remakes them. The grey
+mark where the shirt collar meets the jacket collar at the back (in the AI picture) is painted over (`collarMarks`). Order options `vent` (none /
 centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trousers step) are free (confirmed by the
 owner). The faint dark-red tie hairline at the back of the collar now takes the shirt colour (see Shirt colour).
 Side adjusters (waistband option): done, from the owner's 4 images (see Side adjusters); free (confirmed by the owner).

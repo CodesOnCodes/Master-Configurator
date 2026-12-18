@@ -89,7 +89,7 @@ export function loadPerson(id, side = 'front') {
   const k = `${side}/${id}`;
   if (!cache.has(k)) {
     const url = back ? backLayerUrls[`./assets/people/back/${id}.webp`] : layerUrls[`./assets/people/${id}.webp`];
-    cache.set(k, Promise.all([load(url), loadZone(back ? backZoneUrl : zoneUrl)]).then(([layer, z]) => ({ id, px: layer.data, ...z })));
+    cache.set(k, Promise.all([load(url), loadZone(back ? backZoneUrl : zoneUrl)]).then(([layer, z]) => ({ id, back, px: layer.data, ...z })));
   }
   return cache.get(k);
 }

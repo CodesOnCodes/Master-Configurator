@@ -293,6 +293,7 @@ function raw(set, key) {
       for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
     }
     if (key.startsWith('front_vest__') && c) fitVestHem(img, mask, parts);
+    if (key.startsWith('back_jacket__')) collarMarks(img, mask);
     if (!ghost) outlineToCloth(img, mask, parts, adjusters[key]?.buckles);
     // (the shadow under each arm the waistcoat's mask let go of: shirt, painted as its shading by shirtMap)
     const armpits = key.startsWith('front_vest__') || key === 'back_vest' ? new Uint8Array(img.width * img.height) : null;
@@ -520,6 +521,62 @@ function closeSlivers(img, mask) {
  * the cloth and the backdrop, above the shoes) are added to the mask as cloth's edge (R, and B: never lighter
  * than EDGE_SHADE), taking the jacket / trousers share of the cloth beside them.
  */
+/**
+ * The back jacket pictures: at the shirt collar's right end the photo has a small grey mark, and the cloth mask took
+ * a few of its light pixels (a dark chevron in the collar in any cloth but grey). In the collar's rows, light
+ * neutral pixels in the cloth mask are not cloth (the jacket's collar there is mid-grey, far darker): shirt.
+ */
+function collarMarks(img, mask) {
+  const { width: w, height: h, data: d } = img;
+  const m = mask.data, y1 = Math.round(h * 0.16);
+  for (let p = 0; p < y1 * w; p++) {
+    const i = p * 4;
+    if (m[i] < 128) continue;
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    if (mx >= 175 && mx - mn <= 0.1 * mx + 6) { m[i] = 0; m[i + 2] = 0; }
+  }
+  // what is left of the mark (and of the neck beside it) in the cloth mask no longer joins the jacket: cloth only
+  // where it is reached from the jacket below the collar's rows
+  const reach = new Uint8Array(w * (y1 + 1)), stack = [];
+  for (let x = 0; x < w; x++) if (m[(y1 * w + x) * 4] > 127) { reach[y1 * w + x] = 1; stack.push(y1 * w + x); }
+  while (stack.length) {
+    const p = stack.pop(), x = p % w;
+    for (const q of [p - w, p - 1, p + 1, p + w]) {
+      if (q < 0 || q >= y1 * w || reach[q] || (q === p - 1 && x === 0) || (q === p + 1 && x === w - 1)) continue;
+      if (m[q * 4] > 127) { reach[q] = 1; stack.push(q); }
+    }
+  }
+  for (let p = 0; p < y1 * w; p++) if (m[p * 4] > 127 && !reach[p]) { m[p * 4] = 0; m[p * 4 + 2] = 0; }
+  // the mark's grey pixels themselves (in the cloth mask or not), with light collar on both sides and below,
+  // close to the jacket's collar: painted as the collar around them (skin, warmer, never counts)
+  const light = (q) => {
+    const k = q * 4, a = Math.max(d[k], d[k + 1], d[k + 2]);
+    return d[k + 3] > 200 && m[k] < 128 && a >= 170 && a - Math.min(d[k], d[k + 1], d[k + 2]) <= 0.1 * a + 6;
+  };
+  const cloth = new Uint8Array(w * h);
+  for (let p = 0; p < y1 * w; p++) cloth[p] = m[p * 4] > 127 ? 1 : 0;
+  const nearCloth = grow(cloth, w, h, 6);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = Math.round(h * 0.1); y < y1; y++) {
+      for (let x = 4; x < w - 4; x++) {
+        const p = y * w + x, i = p * 4;
+        if (!nearCloth[p] || d[i + 3] < 200) continue;
+        const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+        if (mx >= 185 || mx - mn > 0.15 * mx + 6) continue;
+        let l = -1, r = -1, b = false;
+        for (let k = 1; k <= 4; k++) {
+          if (l < 0 && light(p - k)) l = p - k;
+          if (r < 0 && light(p + k)) r = p + k;
+          if (y + k < h && light(p + k * w)) b = true;
+        }
+        if (l < 0 || r < 0 || !b) continue;
+        for (let c = 0; c < 3; c++) d[i + c] = (d[l * 4 + c] + d[r * 4 + c]) >> 1;
+        m[i] = 0; m[i + 2] = 0;
+      }
+    }
+  }
+}
+
 function outlineToCloth(img, mask, parts, keepOut = null) {
   const { width: w, height: h, data: d } = img;
   const m = mask.data, n = w * h;
@@ -1471,6 +1528,7 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
   if (person) {
     const { idx, reg, wgt, px } = person;
     const cuff0 = Math.round(h * CUFF_TOP), cuff1 = Math.round(h * CUFF_BOTTOM);
+    const collarRows = Math.round(h * 0.16);
     const { near: cuffNear, w8: sw8 } = shirtMap(data); // (cuffNear: within 4 px of this picture's shirt)
     const byKnot = (x, y) => { // within 10 px of the tie
       for (let yy = Math.max(0, y - 10); yy <= Math.min(h - 1, y + 10); yy++) {
@@ -1492,7 +1550,12 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
       const io = img.data;
       const mx = Math.max(io[i], io[i + 1], io[i + 2]), mn = Math.min(io[i], io[i + 1], io[i + 2]);
       const keepable = io[i + 3] < 128 || (mx > 60 && mx - mn < 0.14 * mx);
-      if (keepable) {
+      // (from behind, in the collar's rows, this picture's light collar end beside the jacket's collar gives way to
+      // the new model's skin: his collar sits lower, and Model 1's pointed collar end showed above it)
+      const sk = p * 4, slx = Math.max(px[sk], px[sk + 1], px[sk + 2]);
+      const collarEnd = person.back && y < collarRows && mx >= 140 && px[sk + 3] >= 250 &&
+        slx - Math.min(px[sk], px[sk + 1], px[sk + 2]) >= 0.2 * slx;
+      if (keepable && !collarEnd) {
         let near = false;
         for (let r = 1; r <= 4 && !near; r++) {
           const up = y >= r ? i - r * w * 4 : i, dn = y + r < h ? i + r * w * 4 : i;

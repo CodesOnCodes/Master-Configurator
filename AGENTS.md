@@ -235,7 +235,7 @@ builds the images with AI.
 - Order options `pockets` (Jacket step: flap, default, as photographed / jetted / slanted flap / flap with ticket
   pocket / patch) and `vestPockets` (Waistcoat step: jetted, default, as photographed / jetted with a watch pocket /
   flap / patch / none; flap and patch are greyed out with a double-breasted waistcoat, whose fronts overlap where
-  they would sit). Free for now (owner to confirm). In the order spec, summary and captions; a jacket pocket choice
+  they would sit). Free (confirmed by the owner). In the order spec, summary and captions; a jacket pocket choice
   turns to the front with the jacket on.
 - The owner sent each style on ONE picture only (jacket `single_2_notch_standard`, waistcoat `single_5_none_pointed`
   on the model and alone). `tools/process_pockets.py` (`npm run pockets -- "<folder>"`, names in its docstring)
@@ -331,8 +331,7 @@ builds the images with AI.
 ## Status
 Done: 45 on-model front jackets (5 layouts x notch/peak/shawl x slim/standard/wide; the 15 shawl ones from the owner's
 images, with their product shots, made with `process_model.py --only` / `npm run ghost -- --only` and
-`npm run parts`, `npm run buttons`, `npm run people -- --fit-only`; shawl is +$25 like peak: a demo price, owner to
-confirm), fabric + tie recolour, pricing, order spec.
+`npm run parts`, `npm run buttons`, `npm run people -- --fit-only`; shawl is +$25 like peak: confirmed by the owner), fabric + tie recolour, pricing, order spec.
 18 cloths in two collections (`group` in `FABRICS`: 'The plains', 'Stripes & checks'); prices confirmed by the owner.
 45 ghost-mannequin product views (same keys) in "The garment" view, and its back (3 vents x 8 trousers), with a lining choice (7 colours, all priced 0 until the
 owner sets prices in `LININGS` in `src/config.js`; the lining is in the order spec).

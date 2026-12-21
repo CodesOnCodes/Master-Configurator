@@ -31,15 +31,20 @@ const POCKETS = Object.values(pocketFiles)[0] ?? null;
 const buttonsFor = (set, key) => buttonFiles[`./assets/${set}/buttons.json`]?.[key] ?? null;
 
 // --- tuning knobs ---------------------------------------------------------
-const SHEEN = 0.4;        // 0 = fully matte, 1 = keep the photo's highlights as they are
+const SHEEN = 0.7;        // 0 = fully matte, 1 = keep the photo's highlights as they are
 const SHADOW_FLOOR = 0.14; // darkest shade allowed (stops pure black patches)
-const MAX_SHADE = 1.35;    // brightest shade allowed
+const MAX_SHADE = 1.6;     // brightest shade allowed
 const EDGE_SHADE = 0.8;    // outline pixels are never lighter than this
 const DEPTH = 1.0;         // >1 exaggerates folds, <1 flattens them
 const MELANGE = 0.55;      // how much the second yarn colour shows (0 = flat colour)
 const CLOUD = 0.035;       // faint, large-scale unevenness of the cloth (fraction of brightness)
 const SILVER = 0.4;        // how far the brightest highlights lose their colour (wool sheen)
 const SHADOW_GREY = 0.25;  // how far the deepest folds lose their colour
+const MATCH = 1.0;         // 1 = every cloth shows the photo's steps of lightness in its folds (depthCurve), 0 = off
+const DEPTH_MIN = 0.9;     // ... but a pale cloth's shading is never flattened below this power
+const DEPTH_MAX = 1.9;     // ... nor a near-black cloth's deepened beyond it
+const CURVE_N = 1024, CURVE_K = (CURVE_N - 1) / (MAX_SHADE - SHADOW_FLOOR); // (depthCurve's table of shades)
+const curveIndex = (s) => (s <= SHADOW_FLOOR ? 0 : s >= MAX_SHADE ? CURVE_N - 1 : ((s - SHADOW_FLOOR) * CURVE_K + 0.5) | 0);
 const BAND_FADE = 8;      // rows over which another waistband (side adjusters) blends into the trousers below it
 const DRAPE = 6;          // how many pixels stripes and checks shift across a fold (a gentle bend, not a wobble)
 
@@ -107,6 +112,11 @@ function shadeMap(img, mask) {
     shade[p] = s < SHADOW_FLOOR ? SHADOW_FLOOR : s > MAX_SHADE ? MAX_SHADE : s;
     if (mask.data[i + 2] > 0 && shade[p] > EDGE_SHADE) shade[p] = EDGE_SHADE; // no light fringe on the outline
   }
+  // (how often each shade occurs on the cloth, in depthCurve's steps: to keep each cloth's average its colour)
+  const hist = new Float32Array(CURVE_N);
+  for (let p = 0, i = 0; p < n; p++, i += 4) if (mask.data[i] > 200) hist[curveIndex(shade[p])]++;
+  shade.hist = hist;
+  shade.ref = fabricRef; // (the photo's own cloth brightness: `depthCurve` matches each cloth's contrast to it)
   return shade;
 }
 
@@ -1495,12 +1505,37 @@ function clothColor(fab, p, x, y, soft, col) {
   }
 }
 
+// The eye reads a shadow by how much darker it LOOKS (lightness), not by the ratio of light: the same ratio that
+// shows a clear fold in the mid-grey photo leaves a navy or burgundy cloth nearly flat (a lit sleeve and the
+// shadow beside the body some 14 sRGB levels apart, against 38 in the photo), so its shadows read as the
+// cloth's colour painted on. Each cloth's shade is raised to a power that gives it the photo's own steps of
+// lightness (L* ~ Y^(1/3): power = (photo's cloth brightness / this cloth's)^(1/3)), within DEPTH_MIN..MAX:
+// a dark cloth's folds go deep and its lit side lifts, a pale cloth is shaded a little more gently.
+// The curve is then scaled so the cloth's average brightness is unchanged (its folds darker, its lit side lighter,
+// the cloth as a whole still the colour chosen).
+function depthCurve(fab, ref, hist) {
+  const y = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const yc = y(fab.a) + (y(fab.b) - y(fab.a)) * MELANGE * 0.5;
+  const d = Math.min(DEPTH_MAX, Math.max(DEPTH_MIN, Math.pow((ref || 0.13) / Math.max(yc, 1e-4), MATCH / 3)));
+  const curve = new Float32Array(CURVE_N);
+  let sum = 0, raw = 0, cnt = 0;
+  for (let j = 0; j < CURVE_N; j++) {
+    const s = SHADOW_FLOOR + j / CURVE_K;
+    curve[j] = Math.pow(s, d);
+    if (hist) { sum += hist[j] * curve[j]; raw += hist[j] * s; cnt += hist[j]; }
+  }
+  const norm = cnt && sum > 0 ? raw / sum : 1;
+  for (let j = 0; j < CURVE_N; j++) curve[j] *= norm;
+  return curve;
+}
+
 // light: multiply the cloth colour by the shade, let highlights go silvery and the deepest folds lose
 // some colour; result in sRGB 0..255 into `col`
-function lightUp(col, s) {
-  let r = col[0] * s, g = col[1] * s, b = col[2] * s;
+function lightUp(col, s, curve) {
+  const k = curve ? curve[curveIndex(s)] : s;
+  let r = col[0] * k, g = col[1] * k, b = col[2] * k;
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  const grey = s > 1 ? Math.min(1, (s - 1) / 0.35) * SILVER : s < 0.5 ? ((0.5 - s) / 0.5) * SHADOW_GREY : 0;
+  const grey = s > 1 ? Math.min(1, (s - 1) / 0.6) * SILVER : s < 0.7 ? ((0.7 - s) / 0.7) * SHADOW_GREY : 0;
   if (grey > 0) { r += (lum - r) * grey; g += (lum - g) * grey; b += (lum - b) * grey; }
   col[0] = toSrgb(r); col[1] = toSrgb(g); col[2] = toSrgb(b);
 }
@@ -1892,6 +1927,9 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
   const silk = !data.gLining; // a tie (where G is a lining, the garment view and the waistcoat's back: flat)
   const cj = [0, 0, 0];
   const ct = [0, 0, 0];
+  const curves = new Map();
+  const curveOf = (f) => { if (f && !curves.has(f)) curves.set(f, depthCurve(f, shade.ref, shade.hist)); return f ? curves.get(f) : null; };
+  const kJ = curveOf(fabJ), kV = curveOf(fabV), kT = curveOf(fabT);
 
   for (let p = 0, i = 0; p < w * h; p++, i += 4) {
     const fm = m[i] / 255;
@@ -1911,9 +1949,9 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
     if (doF) {
       const x = p % w, y = (p / w) | 0;
       // a cloth left as the photo's own grey keeps the photo's pixel
-      if (fJ && q < 1) { clothColor(fJ, p, x, y, soft, cj); lightUp(cj, s); } else { cj[0] = o[i]; cj[1] = o[i + 1]; cj[2] = o[i + 2]; }
+      if (fJ && q < 1) { clothColor(fJ, p, x, y, soft, cj); lightUp(cj, s, fJ === fabJ ? kJ : kV); } else { cj[0] = o[i]; cj[1] = o[i + 1]; cj[2] = o[i + 2]; }
       if (q > 0) {
-        if (fabT) { clothColor(fabT, p, x, y, soft, ct); lightUp(ct, s); } else { ct[0] = o[i]; ct[1] = o[i + 1]; ct[2] = o[i + 2]; }
+        if (fabT) { clothColor(fabT, p, x, y, soft, ct); lightUp(ct, s, kT); } else { ct[0] = o[i]; ct[1] = o[i + 1]; ct[2] = o[i + 2]; }
         for (let c = 0; c < 3; c++) cj[c] += (ct[c] - cj[c]) * q;
       }
       for (let c = 0; c < 3; c++) o[i + c] = o[i + c] * keep + cj[c] * wf;

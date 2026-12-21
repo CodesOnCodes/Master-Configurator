@@ -12,6 +12,12 @@ builds the images with AI.
 - Recolouring lives in `src/recolor.js`. It keeps only the photo's light and shadow and multiplies the new colour onto it in
   linear light. Nothing is added on top, so shadows keep the colour of the cloth. Tuning knobs at the top: SHEEN, SHADOW_FLOOR,
   MAX_SHADE, EDGE_SHADE, DEPTH, and for the cloth's look MELANGE, CLOUD, SILVER, SHADOW_GREY, DRAPE.
+- Shadows on every cloth (`depthCurve`): the eye reads a fold by how much darker it LOOKS, not by the ratio of light,
+  so the photo's ratio alone left dark cloths (navy, burgundy, black) nearly flat, their shadows the cloth's colour
+  painted on. Each cloth's shade is raised to the power (photo's cloth brightness / this cloth's)^(1/3) (MATCH,
+  within DEPTH_MIN 0.9 .. DEPTH_MAX 1.9), so it shows the photo's own steps of lightness, then scaled so the
+  cloth's average stays its colour. SHEEN 0.7 and MAX_SHADE 1.6 (were 0.4 and 1.35: that flattened the broad light
+  on the chest and sleeves too, not only the shine); deep folds lose some colour below shade 0.7 (SHADOW_GREY).
 - The cloth is painted as woven wool, not one flat colour: each fabric in `FABRICS` has `color` (main yarn) and `yarn`
   (second yarn), mixed at fibre scale with faint cloudiness; highlights go slightly silvery, deep folds lose a little colour.
   Keep fabric colours muted, as real suitings are (saturated colours are what made the old ones look fake).

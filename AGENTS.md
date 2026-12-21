@@ -54,6 +54,14 @@ builds the images with AI.
   Flap pockets with slim or cuffed trousers were not generated: the flap picture's two pockets are laid on.
   A 4th tab, Back, chooses the vent and back pockets (and turns to the back); the Lining tab turns to the front.
   Back detail points: the vent, the back seam, the back pockets.
+  Mask gaps (`ghostGaps` in `recolor.js`, browser only): opaque pieces the masks left as neither cloth nor lining
+  (a grey band along the top of every jacket's neck, the dark lining hem at the foot of single-breasted openings,
+  black specks in deep shadow, the waistcoat's back neck) take the side they belong to: on the jacket the collar
+  band (mid grey) is cloth and a dark piece goes to the side it touches more; on the waistcoat, the satin back.
+  Light pieces (buckles' metal) stay as photographed. `liningNotch`: the neck lining is symmetric, and where one
+  side's edge falls more than 6 px short of the other's mirror (`double_6_notch_standard`: the cloth bit 12 px into
+  the lining for 20 rows) the cloth there becomes lining. (Turning lining pixels as light as the cloth into cloth
+  was tried and dropped: the lit satin at a corner is as light, and a tan patch appeared in the lining.)
 
 ## Views: Front / Back and Jacket on / off
 - Pictures in `src/assets/views/` (webp + mask + parts, 1024x1536, all lined up with the front jacket master), made by
@@ -249,7 +257,13 @@ builds the images with AI.
   picture's cache id, `pocketId`): the patch is multiplied by the picture's own broad shading round it (the old
   pockets left out), on the top garment's cloth only; the old pockets' deepest shadow, not in the cloth mask,
   becomes cloth. With the jacket on, the waistcoat keeps its own pockets (the jacket covers them).
-- Known: the replaced area's weave is the owner's picture's, a shade smoother on some product shots.
+- The weave: the owner's pocket pictures have a smoother weave than the product shots, and in a light cloth the
+  patch showed as a flat, lighter rectangle. Each patch has `<family>__<style>.plain.png` (255 plain cloth, 0 a
+  pocket's seam, edge or shadow line: edges over 45, widened 2 px); there the patch's fine detail (brightness
+  less its 7 x 7 mean) is replaced by the picture's own at the same pixel, and inside the old pockets (where the
+  picture has only its old flap) the patch's own weave is kept with its contrast raised to the picture's.
+  (Copying the weave from above the old flap brought the seams there along, cut short; leaving the pockets out
+  of the patch's own shading estimate made it lean on the darker arm: both tried and dropped.)
 
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.

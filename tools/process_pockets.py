@@ -12,6 +12,7 @@ Input : a folder with the owner's pictures, names as sent:
           vest_front__single_5_none_pointed__pocket_<none|flap|patch|watch>.png
 Output: src/assets/pockets/
           <family>__<style>.webp   the patch (cut to its box; alpha = where it applies)
+          <family>__<style>.plain.png   where the patch is plain cloth (255), not a pocket's seam or edge (0)
           pockets.json             per patch its box and centre line; per target picture its left and right
                                    pocket shift [dx, dy] and brightness gain against the source picture
         families: 'jacket' (targets: every src/assets/suits picture), 'vest' (src/assets/views/front_vest__*),
@@ -128,7 +129,19 @@ def patch(src_rgb, area, cloth, split, src_cloth=None):
     L = low(lum(src_rgb), cloth & big & (src_cloth if src_cloth is not None else True))
     q = src_rgb / np.maximum(L, 8)[..., None] * 128
     a = np.dstack([q[y0:y1, x0:x1], alpha[y0:y1, x0:x1, None] * 255]).round().clip(0, 255).astype(np.uint8)
-    return Image.fromarray(a, "RGBA"), dict(x=int(x0), y=int(y0), w=int(x1 - x0), h=int(y1 - y0), split=int(split))
+    im = Image.fromarray(a, "RGBA")
+    im.plain = plain_map(a)
+    return im, dict(x=int(x0), y=int(y0), w=int(x1 - x0), h=int(y1 - y0), split=int(split))
+
+
+def plain_map(a):
+    """Where the patch is plain cloth (255) rather than a pocket's seam, edge or shadow line (0): the page gives the
+    plain cloth the target picture's own weave (the owner's pocket pictures have a smoother weave than some)."""
+    g = ndi.gaussian_filter(lum(a[..., :3].astype(np.float32)), 1.0)
+    e = np.hypot(ndi.sobel(g, 0), ndi.sobel(g, 1)) > 45
+    e = ndi.binary_dilation(e, iterations=2)
+    plain = 1 - ndi.gaussian_filter(e.astype(np.float32), 1.2)
+    return Image.fromarray((plain.clip(0, 1) * 255).round().astype(np.uint8), "L")
 
 
 def warp_side(img, k, sx, sy, tx, ty, shape):
@@ -249,6 +262,7 @@ def main():
         boxes = JACKET_NEW[style] + (JACKET_OLD if style in COVERS_OLD else [])
         im, box = patch(S, region(mcloth.shape, boxes), mcloth, 512)
         im.save(OUT / f"jacket__{style}.webp", lossless=True, method=6)
+        im.plain.save(OUT / f"jacket__{style}.plain.png", optimize=True)
         report["patches"][f"jacket__{style}"] = {**box, "align": info}
         print(f"jacket {style:8s} box {box}")
     for p in sorted(suits.glob("*.webp")):
@@ -302,6 +316,7 @@ def main():
         own = np.where((np.arange(GJ.shape[1]) < gsplit)[None, :], to_ghost(mcloth, 0), to_ghost(mcloth, 1))
         im, box = patch(G, area, gjcloth, gsplit, own)
         im.save(OUT / f"ghost_jacket__{style}.webp", lossless=True, method=6)
+        im.plain.save(OUT / f"ghost_jacket__{style}.plain.png", optimize=True)
         report["patches"][f"ghost_jacket__{style}"] = {**box, "align": {"scale": [round(float(f[0]), 3) for f in fits]}}
         print(f"ghost jacket {style:8s} box {box}")
     for p in sorted(gdir.glob("*.webp")):
@@ -327,6 +342,7 @@ def main():
         boxes = VEST_NEW[style] + (VEST_OLD if style in COVERS_OLD else [])
         im, box = patch(vs[name], region(vcloth_ref.shape, boxes), vcloth_ref, 512)
         im.save(OUT / f"vest__{style}.webp", lossless=True, method=6)
+        im.plain.save(OUT / f"vest__{style}.plain.png", optimize=True)
         report["patches"][f"vest__{style}"] = {**box, "align": [int(dx), int(dy)]}
         print(f"vest   {style:8s} box {box}")
     for p in sorted(views.glob("front_vest__*.webp")):
@@ -352,6 +368,7 @@ def main():
         boxes = GVEST_NEW[style] + (GVEST_OLD if style in COVERS_OLD else [])
         im, box = patch(gs[name], region(gcloth_ref.shape, boxes), gcloth_ref, cx)
         im.save(OUT / f"ghost_vest__{style}.webp", lossless=True, method=6)
+        im.plain.save(OUT / f"ghost_vest__{style}.plain.png", optimize=True)
         report["patches"][f"ghost_vest__{style}"] = {**box, "align": {**info, "shift": [int(dx), int(dy)]}}
         print(f"ghost  {style:8s} box {box}")
     for p in sorted(gv.glob("front__*.webp")):

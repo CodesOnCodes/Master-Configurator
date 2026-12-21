@@ -133,8 +133,9 @@ def align_on_suit(master_rgb, master_cloth, im):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("folder")
+    ap.add_argument("folder", nargs="?", default="")
     ap.add_argument("--only", default="", help="comma-separated ids to (re)process")
+    ap.add_argument("--fit-only", action="store_true", help="only refit the jackets' heads and hands (after new jacket pictures)")
     ap.add_argument("--clean", action="store_true", help="delete the old layers first")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
@@ -146,6 +147,10 @@ def main():
     master_rgb = flatten(master_rgba)
     master_cloth = (master_mask[..., 0] > 128) | (master_mask[..., 1] > 128)
     bxs = boxes(master_rgba, master_mask, master_person)
+    if args.fit_only or not args.folder:
+        (OUT / "fit.json").write_text(json.dumps(fit_variants(master_person, bxs)))
+        print(f"fit.json: {len(list(SUITS.glob('*.webp')))} jackets")
+        return
 
     # where the layer applies (shared by every model)
     zone = np.stack([box_weight(bxs[n]) for n in REGIONS], -1)
@@ -215,7 +220,7 @@ def main():
         print(f"{mid:16s} scale {info['scale']:.3f} d=({info['dx']},{info['dy']}) overlap {info['overlap']} "
               f"suit {info['suit_kept']} chip {info['chip']}" + ("  WARNING: " + "; ".join(warn) if warn else ""))
 
-    print("fitting the 30 jackets' heads and hands to the master ...")
+    print("fitting the jackets' heads and hands to the master ...")
     (OUT / "fit.json").write_text(json.dumps(fit_variants(master_person, bxs)))
     rep_path.write_text(json.dumps(report, indent=1))
     print(f"\n{len(report['models'])} model layer(s) in {OUT}")

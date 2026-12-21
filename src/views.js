@@ -4,7 +4,7 @@
 // The back of the jacket is the same for every lapel, button and style: only the vent changes it. The jacket
 // covers the back pockets, so they show with the jacket off. A waistcoat (src/assets/views/front_vest__*,
 // back_vest) shows with the jacket off, and from the front in the jacket's opening; from behind the jacket hides it.
-import { hasPicture, loadDressed, loadVariant } from './recolor.js';
+import { hasPicture, loadDressed, loadVariant, pocketId } from './recolor.js';
 
 const reports = import.meta.glob('./assets/views/report.json', { eager: true, import: 'default' });
 const fits = import.meta.glob('./assets/views/fit.json', { eager: true, import: 'default' });
@@ -43,6 +43,20 @@ export const vestShown = (c) => c.vest === 'yes' && hasPicture('views', vestFron
  * head and hands the other models' layers are fitted to.
  */
 export function pictureFor(config, variantKey, side, jacket) {
+  // other pockets (tools/process_pockets.py) show from the front: the jacket's with the jacket on, the
+  // waistcoat's with it off (with the jacket on, the jacket covers the waistcoat's pockets)
+  const pk = side === 'front' ? {
+    jacket: jacket && config.pockets && config.pockets !== 'flap' ? config.pockets : null,
+    vest: !jacket && vestShown(config) && config.vestPockets && config.vestPockets !== 'jetted' ? config.vestPockets : null,
+  } : null;
+  const tag = pocketId(pk);
+  if (!tag) return pick(config, variantKey, side, jacket, loadVariant, loadDressed);
+  const r = pick(config, variantKey, side, jacket, (k, set = 'suits') => loadVariant(k, set, pk),
+    (b, l, bb, v = null, band = null) => loadDressed(b, l, bb, v, band, pk));
+  return { ...r, key: r.key + tag };
+}
+
+function pick(config, variantKey, side, jacket, loadVariant, loadDressed) {
   const vest = vestShown(config);
   if (side === 'back' && HAS_BACK) {
     if (!jacket && vest && hasPicture('views', VEST_BACK)) {

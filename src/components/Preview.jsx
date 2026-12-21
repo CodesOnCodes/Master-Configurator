@@ -96,13 +96,14 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     label('style'),
     label('buttons'),
     `${label('lapel')} lapel, ${label('lapelWidth').toLowerCase()}`,
-  ].join(' · ');
+    config.pockets !== 'flap' ? `${label('pockets').toLowerCase()} pockets` : null,
+  ].filter(Boolean).join(' · ');
   const jacketOn = jacket || !HAS_NO_JACKET;
   const vest = vestShown(config);
   const vestCaption =
     shownSide === 'back'
       ? `Waistcoat back · ${lining.label.toLowerCase()} satin`
-      : [`${label('vestStyle')} waistcoat`, label('vestButtons'), config.vestLapel === 'none' ? 'no lapel' : `${label('vestLapel').toLowerCase()} lapel`, `${label('vestBottom').toLowerCase()} bottom`].join(' · ');
+      : [`${label('vestStyle')} waistcoat`, label('vestButtons'), config.vestLapel === 'none' ? 'no lapel' : `${label('vestLapel').toLowerCase()} lapel`, `${label('vestBottom').toLowerCase()} bottom`, config.vestPockets !== 'jetted' ? (config.vestPockets === 'none' ? 'no pockets' : `${label('vestPockets').toLowerCase()} pockets`) : null].filter(Boolean).join(' · ');
   const caption = !jacketOn && vest && (focus === 'waistcoat' || shownSide === 'back')
     ? vestCaption
     : !jacketOn
@@ -125,10 +126,11 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     prevConfig.current = config;
     if (was === config) return;
     if (config.vent !== was.vent) { setSide('back'); setJacket(true); }
+    else if (config.pockets !== was.pockets) { setSide('front'); setJacket(true); }
     else if (config.backPockets !== was.backPockets) { setSide('back'); setJacket(false); }
     else if (config.pleats !== was.pleats) { setSide('front'); setJacket(false); }
     else if (config.fit !== was.fit || config.cuffs !== was.cuffs || config.waistband !== was.waistband) setJacket(false);
-    else if (['vest', 'vestFabric', 'vestStyle', 'vestButtons', 'vestLapel', 'vestBottom'].some((k) => config[k] !== was[k])) { setSide('front'); setJacket(false); }
+    else if (['vest', 'vestFabric', 'vestStyle', 'vestButtons', 'vestLapel', 'vestBottom', 'vestPockets'].some((k) => config[k] !== was[k])) { setSide('front'); setJacket(false); }
   }, [config]);
 
   useEffect(() => {

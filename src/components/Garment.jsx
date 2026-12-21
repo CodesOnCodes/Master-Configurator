@@ -148,8 +148,13 @@ export default function Garment({ config, onChange, onClose }) {
       : [['both', variant.key, 'ghost']];
     if (vest) want.push(['waistcoat', vestKey(config, back), 'ghost/vest']);
     const band = adjBand(config, back);
+    // other pockets (tools/process_pockets.py): the jacket's and the waistcoat's, from the front
+    const pk = (id) => (back ? null
+      : id === 'both' && config.pockets !== 'flap' ? { jacket: config.pockets }
+      : id === 'waistcoat' && config.vestPockets !== 'jetted' ? { vest: config.vestPockets } : null);
     const load = ([id, key, set]) =>
-      band && id === (back ? 'trousers' : 'both') ? loadDressed({ set, key }, null, null, null, band) : loadVariant(key, set);
+      band && id === (back ? 'trousers' : 'both') ? loadDressed({ set, key }, null, null, null, band, pk(id))
+        : loadVariant(key, set, pk(id));
     Promise.all(want.map(load)).then((all) => {
       if (!alive) return;
       const g = {};
@@ -190,7 +195,7 @@ export default function Garment({ config, onChange, onClose }) {
     return () => {
       alive = false;
     };
-  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', vest ? vestKey(config, back) : '', config.waistband, config.fit, fabric, trousers, vestC, lining, button]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', vest ? vestKey(config, back) : '', vest ? config.vestPockets : '', config.pockets, config.waistband, config.fit, fabric, trousers, vestC, lining, button]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dialog behaviour: Escape closes, page behind does not scroll, focus starts on the close button.
   const close = () => {

@@ -152,7 +152,7 @@ export const OPTIONS = {
     type: 'choice',
     default: 'notch',
     preview: true,
-    values: [v('notch', 'Notch'), v('peak', 'Peak', { price: 25 })],
+    values: [v('notch', 'Notch'), v('peak', 'Peak', { price: 25 }), v('shawl', 'Shawl', { price: 25 })],
   },
   lapelWidth: {
     label: 'Lapel width',
@@ -160,7 +160,18 @@ export const OPTIONS = {
     default: 'standard',
     preview: true,
     values: [v('slim', 'Slim'), v('standard', 'Standard'), v('wide', 'Wide')],
+  },  // The jacket's hip pockets (tools/process_pockets.py lays the style's pockets onto every jacket picture).
+  pockets: {
+    label: 'Pockets',
+    type: 'choice',
+    default: 'flap',
+    preview: true,
+    values: [
+      v('flap', 'Flap'), v('jetted', 'Jetted'), v('slanted', 'Slanted flap'),
+      v('ticket', 'Flap with ticket pocket'), v('patch', 'Patch'),
+    ],
   },
+
   shirt: { label: 'Shirt', type: 'color', default: 'white', preview: true, values: SHIRTS },
   tie: { label: 'Tie', type: 'color', default: 'red', preview: true, values: TIES },
   lining: { label: 'Lining', type: 'color', default: 'black', preview: true, values: LININGS },
@@ -238,7 +249,18 @@ export const OPTIONS = {
     preview: true,
     when: (c) => c.vest === 'yes',
     values: [v('pointed', 'Pointed'), v('straight', 'Straight')],
+  },  vestPockets: {
+    label: 'Waistcoat pockets',
+    type: 'choice',
+    default: 'jetted',
+    preview: true,
+    when: (c) => c.vest === 'yes',
+    values: [
+      v('jetted', 'Jetted'), v('watch', 'Jetted with a watch pocket'), v('flap', 'Flap'), v('patch', 'Patch'),
+      v('none', 'No pockets'),
+    ],
   },
+
 
   jacketSize: { label: 'Jacket size (chest)', type: 'select', default: '40', values: sizes([36, 38, 40, 42, 44, 46, 48, 50]) },
   jacketLength: {
@@ -258,10 +280,10 @@ export const OPTIONS = {
 
 export const STEPS = [
   { id: 'fabric', label: 'Fabric', options: ['fabric'], note: 'The trousers can be cut from a different cloth in the Trousers step.' },
-  { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'buttonFinish', 'lapel', 'lapelWidth', 'lining', 'vent'], note: 'Vents are at the back of the jacket: choosing one turns the model round (Front / Back above the picture).' },
+  { id: 'jacket', label: 'Jacket', options: ['style', 'buttons', 'buttonFinish', 'lapel', 'lapelWidth', 'pockets', 'lining', 'vent'], note: 'Vents are at the back of the jacket: choosing one turns the model round (Front / Back above the picture).' },
   { id: 'styling', label: 'Shirt & tie', options: ['shirt', 'tie'] },
   { id: 'trousers', label: 'Trousers', options: ['trouserFabric', 'fit', 'pleats', 'waistband', 'backPockets', 'cuffs'], note: `A second cloth adds a ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, and the dearer cloth's surcharge applies (demo prices). The model shows the trousers with the jacket off; the Jacket and Back buttons above the picture show them under the jacket and from behind.` },
-  { id: 'waistcoat', label: 'Waistcoat', options: ['vest', 'vestFabric', 'vestStyle', 'vestButtons', 'vestLapel', 'vestBottom'], note: `Cut from the jacket's cloth unless you choose another (a further ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, demo price), with a satin back in the lining's colour. The model shows it with the jacket off; the Jacket button above the picture puts the jacket on over it.` },
+  { id: 'waistcoat', label: 'Waistcoat', options: ['vest', 'vestFabric', 'vestStyle', 'vestButtons', 'vestLapel', 'vestBottom', 'vestPockets'], note: `Cut from the jacket's cloth unless you choose another (a further ${CURRENCY}${SPLIT_CLOTH_FEE} cutting fee, demo price), with a satin back in the lining's colour. The model shows it with the jacket off; the Jacket button above the picture puts the jacket on over it.` },
   { id: 'size', label: 'Size', options: ['jacketSize', 'jacketLength', 'waist', 'trouserLength'] },
   { id: 'review', label: 'Review', options: [] },
 ];
@@ -299,6 +321,9 @@ const RULES = {
   vestButtons: (val, c) => (!val.styles.includes(c.vestStyle) ? HIDDEN : null),
   vestBottom: (val, c) =>
     val.id === 'straight' && c.vestLapel !== 'none' ? { disabled: 'A straight bottom is cut without lapels.' } : null,
+  vestPockets: (val, c) =>
+    (val.id === 'flap' || val.id === 'patch') && c.vestStyle === 'double'
+      ? { disabled: 'A double-breasted waistcoat has jetted pockets (its fronts overlap where these would sit).' } : null,
 };
 const evaluate = (key, val, c) => RULES[key]?.(val, c) ?? null;
 
@@ -364,11 +389,11 @@ export function buildOrderSpec(config) {
     createdAt: new Date().toISOString(),
     fabric: name('fabric'),
     trouserFabric: trouserCloth(config).label,
-    jacket: { style: name('style'), buttons: name('buttons'), buttonFinish: name('buttonFinish'), lapel: name('lapel'), lapelWidth: name('lapelWidth'), lining: name('lining'), vent: name('vent') },
+    jacket: { style: name('style'), buttons: name('buttons'), buttonFinish: name('buttonFinish'), lapel: name('lapel'), lapelWidth: name('lapelWidth'), pockets: name('pockets'), lining: name('lining'), vent: name('vent') },
     trousers: { cloth: trouserCloth(config).label, fit: name('fit'), pleats: name('pleats'), waistband: name('waistband'), backPockets: name('backPockets'), hem: name('cuffs') },
     waistcoat:
       config.vest === 'yes'
-        ? { style: name('vestStyle'), buttons: name('vestButtons'), lapel: name('vestLapel'), bottom: name('vestBottom'), cloth: vestCloth(config).label, back: `${name('lining')} satin` }
+        ? { style: name('vestStyle'), buttons: name('vestButtons'), lapel: name('vestLapel'), bottom: name('vestBottom'), pockets: name('vestPockets'), cloth: vestCloth(config).label, back: `${name('lining')} satin` }
         : false,
     shirt: name('shirt'),
     tie: name('tie'),

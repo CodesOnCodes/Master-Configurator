@@ -215,7 +215,8 @@ def main():
 
     master_im = load(files[MASTER]).resize((W, H), Image.LANCZOS)
     master = np.asarray(master_im)
-    report = {}
+    rp = out.parent / "suits_report.json"  # keep the other variants' entries when only some are (re)processed
+    report = json.loads(rp.read_text()) if rp.exists() and not args.clean else {}
     only = set(k for k in args.only.split(',') if k)
     for key, path in files.items():
         if only and key not in only:
@@ -235,8 +236,8 @@ def main():
         info["cloth_px"] = int(fabric.sum()); info["tie_px"] = int(tie.sum())
         report[key] = info
         print(f"{key:28s} scale {info['scale']:.3f} d=({info['dx']},{info['dy']}) overlap {info['overlap']} cloth {info['cloth_px']} tie {info['tie_px']}")
-    (out.parent / "suits_report.json").write_text(json.dumps(report, indent=1))
-    print(f"\n{len(report)} variants written to {out}")
+    rp.write_text(json.dumps(dict(sorted(report.items())), indent=1))
+    print(f"\n{len(only) if only else len(files)} variants written to {out}")
 
 
 if __name__ == "__main__":

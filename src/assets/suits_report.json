@@ -77,6 +77,45 @@
   "cloth_px": 386159,
   "tie_px": 4046
  },
+ "double_4_shawl_slim": {
+  "scale": 1.0102,
+  "dx": -3,
+  "dy": 1,
+  "overlap": {
+   "head": 0.984,
+   "hands": 0.954,
+   "legs": 0.953,
+   "shoes": 0.94
+  },
+  "cloth_px": 378412,
+  "tie_px": 6267
+ },
+ "double_4_shawl_standard": {
+  "scale": 0.9993,
+  "dx": 2,
+  "dy": 1,
+  "overlap": {
+   "head": 0.979,
+   "hands": 0.985,
+   "legs": 0.972,
+   "shoes": 0.948
+  },
+  "cloth_px": 383718,
+  "tie_px": 4569
+ },
+ "double_4_shawl_wide": {
+  "scale": 0.9987,
+  "dx": -1,
+  "dy": 2,
+  "overlap": {
+   "head": 0.961,
+   "hands": 0.985,
+   "legs": 0.973,
+   "shoes": 0.939
+  },
+  "cloth_px": 384938,
+  "tie_px": 4654
+ },
  "double_6_notch_slim": {
   "scale": 0.998,
   "dx": 2,
@@ -154,6 +193,45 @@
   },
   "cloth_px": 384429,
   "tie_px": 4194
+ },
+ "double_6_shawl_slim": {
+  "scale": 0.9987,
+  "dx": 1,
+  "dy": 1,
+  "overlap": {
+   "head": 0.985,
+   "hands": 0.979,
+   "legs": 0.956,
+   "shoes": 0.936
+  },
+  "cloth_px": 378989,
+  "tie_px": 6261
+ },
+ "double_6_shawl_standard": {
+  "scale": 0.9987,
+  "dx": 0,
+  "dy": 1,
+  "overlap": {
+   "head": 0.988,
+   "hands": 0.983,
+   "legs": 0.965,
+   "shoes": 0.955
+  },
+  "cloth_px": 384531,
+  "tie_px": 4201
+ },
+ "double_6_shawl_wide": {
+  "scale": 0.998,
+  "dx": 2,
+  "dy": 2,
+  "overlap": {
+   "head": 0.988,
+   "hands": 0.975,
+   "legs": 0.949,
+   "shoes": 0.935
+  },
+  "cloth_px": 383939,
+  "tie_px": 4386
  },
  "single_1_notch_slim": {
   "scale": 0.9993,
@@ -233,6 +311,45 @@
   "cloth_px": 373776,
   "tie_px": 9545
  },
+ "single_1_shawl_slim": {
+  "scale": 0.9987,
+  "dx": 0,
+  "dy": 1,
+  "overlap": {
+   "head": 0.99,
+   "hands": 0.988,
+   "legs": 0.982,
+   "shoes": 0.962
+  },
+  "cloth_px": 370628,
+  "tie_px": 10544
+ },
+ "single_1_shawl_standard": {
+  "scale": 0.9993,
+  "dx": 1,
+  "dy": 1,
+  "overlap": {
+   "head": 0.979,
+   "hands": 0.982,
+   "legs": 0.963,
+   "shoes": 0.951
+  },
+  "cloth_px": 374693,
+  "tie_px": 10120
+ },
+ "single_1_shawl_wide": {
+  "scale": 0.9993,
+  "dx": 3,
+  "dy": 1,
+  "overlap": {
+   "head": 0.975,
+   "hands": 0.973,
+   "legs": 0.944,
+   "shoes": 0.938
+  },
+  "cloth_px": 375656,
+  "tie_px": 9441
+ },
  "single_2_notch_slim": {
   "scale": 1.0,
   "dx": 1,
@@ -311,6 +428,45 @@
   "cloth_px": 374718,
   "tie_px": 9386
  },
+ "single_2_shawl_slim": {
+  "scale": 0.9993,
+  "dx": 2,
+  "dy": 1,
+  "overlap": {
+   "head": 0.987,
+   "hands": 0.986,
+   "legs": 0.958,
+   "shoes": 0.945
+  },
+  "cloth_px": 372290,
+  "tie_px": 10325
+ },
+ "single_2_shawl_standard": {
+  "scale": 0.9993,
+  "dx": 0,
+  "dy": 1,
+  "overlap": {
+   "head": 0.992,
+   "hands": 0.992,
+   "legs": 0.987,
+   "shoes": 0.962
+  },
+  "cloth_px": 374700,
+  "tie_px": 9867
+ },
+ "single_2_shawl_wide": {
+  "scale": 0.9987,
+  "dx": 0,
+  "dy": 1,
+  "overlap": {
+   "head": 0.989,
+   "hands": 0.991,
+   "legs": 0.976,
+   "shoes": 0.951
+  },
+  "cloth_px": 376670,
+  "tie_px": 9502
+ },
  "single_3_notch_slim": {
   "scale": 0.9987,
   "dx": 1,
@@ -388,5 +544,44 @@
   },
   "cloth_px": 381413,
   "tie_px": 7110
+ },
+ "single_3_shawl_slim": {
+  "scale": 0.9987,
+  "dx": 2,
+  "dy": 1,
+  "overlap": {
+   "head": 0.989,
+   "hands": 0.977,
+   "legs": 0.944,
+   "shoes": 0.931
+  },
+  "cloth_px": 376741,
+  "tie_px": 7658
+ },
+ "single_3_shawl_standard": {
+  "scale": 0.9987,
+  "dx": 1,
+  "dy": 1,
+  "overlap": {
+   "head": 0.99,
+   "hands": 0.98,
+   "legs": 0.953,
+   "shoes": 0.947
+  },
+  "cloth_px": 379827,
+  "tie_px": 7589
+ },
+ "single_3_shawl_wide": {
+  "scale": 0.9987,
+  "dx": 2,
+  "dy": 1,
+  "overlap": {
+   "head": 0.987,
+   "hands": 0.972,
+   "legs": 0.935,
+   "shoes": 0.925
+  },
+  "cloth_px": 377877,
+  "tie_px": 7244
  }
 }

@@ -1,0 +1,370 @@
+"""Pocket styles for the jacket and the waistcoat, from the owner's pocket pictures.
+
+The owner's pictures show each pocket style on ONE jacket (single_2_notch_standard) and ONE waistcoat
+(single_5_none_pointed, on the model and alone). Only the POCKETS are taken from them: for each style, the
+pocket areas (where the picture differs from the plain one: its own pockets and the old pockets it replaces)
+are cut out as a soft-edged patch, and the page lays the patch onto whichever jacket or waistcoat it shows,
+moved to that picture's own pocket position and matched to its shading.
+
+Input : a folder with the owner's pictures, names as sent:
+          model_front__single_2_notch_standard__pocket_<jetted|patch|slanted_flap|ticket>.png
+          model_front_vest__single_5_none_pointed__pocket_<none|flap|patch|watch>.png
+          vest_front__single_5_none_pointed__pocket_<none|flap|patch|watch>.png
+Output: src/assets/pockets/
+          <family>__<style>.webp   the patch (cut to its box; alpha = where it applies)
+          pockets.json             per patch its box and centre line; per target picture its left and right
+                                   pocket shift [dx, dy] and brightness gain against the source picture
+        families: 'jacket' (targets: every src/assets/suits picture), 'vest' (src/assets/views/front_vest__*),
+                  'ghost_vest' (src/assets/ghost/vest/front__*).
+Usage:  python3 -I tools/process_pockets.py "<folder>"     (npm run pockets -- "<folder>")
+Needs the jacket set, the views (process_views.py, process_vests.py) and the ghost waistcoats first.
+"""
+import argparse, json, pathlib, re, sys
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import process_model as pm  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+A = ROOT / "src" / "assets"
+OUT = A / "pockets"
+SEARCH = 18          # px searched for each target's pocket position
+MARGIN = 6           # px the patch reaches past the pocket's own outline
+FEATHER = 2.2        # soft edge (gaussian sigma, px)
+
+JACKET = {"jetted": "jetted", "patch": "patch", "slanted_flap": "slanted", "ticket": "ticket"}
+VEST = {"none": "none", "flap": "flap", "patch": "patch", "watch": "watch"}
+
+
+def rgba(path):
+    return np.asarray(Image.open(path).convert("RGBA")).astype(np.float32)
+
+
+def flat(a):
+    al = a[..., 3:] / 255
+    return a[..., :3] * al + 255 * (1 - al)
+
+
+def lum(rgb):
+    return rgb @ np.array([0.299, 0.587, 0.114], np.float32)
+
+
+def edges(g):
+    g = ndi.gaussian_filter(g, 1.0)
+    return np.hypot(ndi.sobel(g, 0), ndi.sobel(g, 1))
+
+
+# Pocket boxes [x0, y0, x1, y1], measured by eye on the owner's pictures once aligned (see main): for each family
+# the pockets every target picture already has ('old', which a new style must cover) and each style's own.
+JACKET_OLD = [(350, 625, 425, 688), (600, 625, 675, 688)]          # the flap pockets of every jacket picture
+JACKET_NEW = {
+    "jetted": [(355, 632, 435, 660), (588, 630, 670, 660)],
+    "patch": [(355, 615, 447, 775), (578, 615, 670, 775)],
+    "slanted": [(348, 628, 440, 698), (585, 628, 680, 696)],
+    "ticket": [(368, 560, 438, 614)],                                 # the ticket pocket only: the flaps stay
+}
+VEST_OLD = [(386, 573, 460, 597), (562, 573, 634, 595)]            # the jetted pockets of every waistcoat picture
+VEST_NEW = {
+    "none": [],
+    "flap": [(385, 566, 467, 604), (560, 566, 638, 604)],
+    "patch": [(380, 556, 467, 654), (555, 556, 642, 654)],
+    "watch": [(555, 355, 617, 375)],                                  # the watch pocket only: the jets stay
+}
+GVEST_OLD = [(640, 515, 730, 550), (870, 515, 962, 552)]
+GVEST_NEW = {
+    "none": [],
+    "flap": [(632, 497, 731, 545), (872, 497, 963, 549)],
+    "patch": [(650, 496, 742, 617), (861, 496, 952, 617)],
+    "watch": [(845, 260, 941, 283)],
+}
+COVERS_OLD = {"jetted", "patch", "slanted", "none", "flap"}         # styles that take the old pockets away
+
+
+def region(shape, boxes):
+    m = np.zeros(shape, bool)
+    for (x0, y0, x1, y1) in boxes:
+        m[y0:y1, x0:x1] = True
+    return m
+
+
+def low(g, weight, sigma=8.0, med=15):
+    """The cloth's broad shading: thin lines (pocket edges) taken out by a median, then a weighted blur."""
+    g = ndi.median_filter(g, med)
+    w = weight.astype(np.float32)
+    return ndi.gaussian_filter(g * w, sigma) / np.maximum(ndi.gaussian_filter(w, sigma), 1e-3)
+
+
+def despeck(src_rgb, area):
+    """Small dark specks inside the pocket area (a mark the AI left where the old flap's corner was): pieces much
+    darker than the cloth round them, under 40 px and at most 13 px long, take the cloth's median."""
+    L = lum(src_rgb)
+    med = ndi.median_filter(L, 15)
+    dark = (L < med - 28) & ndi.binary_dilation(area, iterations=MARGIN)
+    lab, n = ndi.label(dark, np.ones((3, 3)))
+    out = src_rgb.copy()
+    medc = np.dstack([ndi.median_filter(src_rgb[..., c], 7) for c in range(3)])
+    for i, sl in enumerate(ndi.find_objects(lab), 1):
+        piece = lab[sl] == i
+        if piece.sum() < 40 and max(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start) <= 13:
+            grown = ndi.binary_dilation(lab == i, iterations=1)
+            out[grown] = medc[grown]
+    return out
+
+
+def patch(src_rgb, area, cloth, split, src_cloth=None):
+    """The patch: the source's pixels over the pocket area (+ MARGIN, soft edge), cut to its box, as the ratio to the
+    source's own broad shading (128 = 1.0), so the page can multiply it by the target's shading."""
+    src_rgb = despeck(src_rgb, area)
+    cloth = ndi.binary_fill_holes(ndi.binary_closing(cloth, iterations=3)) | cloth  # (the old pockets' shadow is a hole)
+    own = ndi.binary_erosion(ndi.binary_opening(lum(src_rgb) < 200, iterations=2), iterations=2)  # the source's cloth
+    alpha = ndi.gaussian_filter(ndi.binary_dilation(area, iterations=MARGIN).astype(np.float32), FEATHER) * cloth
+    alpha *= ndi.gaussian_filter(own.astype(np.float32), 1.0)
+    alpha[alpha < 0.02] = 0
+    ys, xs = np.where(alpha > 0)
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    big = ndi.binary_dilation(area, iterations=40)
+    L = low(lum(src_rgb), cloth & big & (src_cloth if src_cloth is not None else True))
+    q = src_rgb / np.maximum(L, 8)[..., None] * 128
+    a = np.dstack([q[y0:y1, x0:x1], alpha[y0:y1, x0:x1, None] * 255]).round().clip(0, 255).astype(np.uint8)
+    return Image.fromarray(a, "RGBA"), dict(x=int(x0), y=int(y0), w=int(x1 - x0), h=int(y1 - y0), split=int(split))
+
+
+def warp_side(img, k, sx, sy, tx, ty, shape):
+    """Scale `img` by k about the source point (sx, sy) and put that point at (tx, ty), on a canvas of `shape`."""
+    H, W = shape
+    im = Image.fromarray(img.clip(0, 255).astype(np.uint8))
+    out = im.transform((W, H), Image.AFFINE, (1 / k, 0, sx - tx / k, 0, 1 / k, sy - ty / k), resample=Image.BICUBIC,
+                       fillcolor=(255, 255, 255))
+    return np.asarray(out).astype(np.float32)
+
+
+def as_locate(boxes, pad=4):
+    return [(y0 - pad, y1 + pad, x0 - pad, x1 + pad) for (x0, y0, x1, y1) in boxes]
+
+
+def bbox(m, pad=0):
+    ys, xs = np.where(m)
+    return (max(0, ys.min() - pad), ys.max() + 1 + pad, max(0, xs.min() - pad), xs.max() + 1 + pad)
+
+
+def locate(src_rgb, tgt_rgb, tgt_cloth, boxes, src_cloth=None):
+    """Each pocket (box) of the source, found in the target: the shift with the best match of edges, and the
+    target's brightness against the source's in a ring round it (cloth only)."""
+    es, et = edges(lum(src_rgb)), edges(lum(tgt_rgb))
+    ls, lt = ndi.gaussian_filter(lum(src_rgb), 3), ndi.gaussian_filter(lum(tgt_rgb), 3)
+    res = []
+    for (y0, y1, x0, x1) in boxes:
+        t = es[y0:y1, x0:x1]
+        t = (t - t.mean()) / (t.std() + 1e-6)
+        best = (-9, 0, 0)
+        for dy in range(-SEARCH, SEARCH + 1):
+            for dx in range(-SEARCH, SEARCH + 1):
+                if y0 + dy < 0 or x0 + dx < 0 or y1 + dy > et.shape[0] or x1 + dx > et.shape[1]:
+                    continue
+                q = et[y0 + dy:y1 + dy, x0 + dx:x1 + dx]
+                s = float(((q - q.mean()) / (q.std() + 1e-6) * t).mean())
+                if s > best[0]:
+                    best = (s, dx, dy)
+        _, dx, dy = best
+        ring = np.zeros(lt.shape, bool)
+        ring[max(0, y0 - 16):y1 + 16, max(0, x0 - 16):x1 + 16] = True
+        ring[y0 - 2:y1 + 2, x0 - 2:x1 + 2] = False
+        sh = np.roll(ring, (dy, dx), (0, 1))
+        okt = sh & tgt_cloth
+        oks = ring & (src_cloth if src_cloth is not None else True)
+        gain = float(np.median(lt[okt]) / max(1.0, np.median(ls[oks]))) if okt.sum() > 50 and oks.sum() > 50 else 1.0
+        res.append([int(dx), int(dy), round(float(np.clip(gain, 0.6, 1.6)), 4), round(best[0], 3)])
+    return res
+
+
+def top_cloth(set_dir, key):
+    """The top garment's cloth in a target picture: mask R, and parts 0 where there is a parts file."""
+    m = np.asarray(Image.open(set_dir / f"{key}.mask.png"))
+    c = m[..., 0] > 127
+    p = set_dir / f"{key}.parts.png"
+    if p.exists():
+        c &= np.asarray(Image.open(p).convert("L")) < 128
+    return c
+
+
+def fit_box(src, ref_alpha):
+    """Place a raw product picture (white backdrop) on the target canvas: its garment's box onto the target's."""
+    nw = pm.load(src) if isinstance(src, (str, pathlib.Path)) else src
+    a = np.asarray(nw).astype(np.float32)
+    fg = a.min(2) < 235
+    t0, t1, l0, l1 = bbox(fg)
+    T0, T1, L0, L1 = bbox(ref_alpha)
+    k = (T1 - T0) / float(t1 - t0)
+    cx, CX = (l0 + l1) / 2, (L0 + L1) / 2
+    H, W = ref_alpha.shape
+    out = nw.transform((W, H), Image.AFFINE, (1 / k, 0, cx - CX / k, 0, 1 / k, t0 - T0 / k),
+                       resample=Image.BICUBIC, fillcolor=(255, 255, 255))
+    return np.asarray(out).astype(np.float32), dict(scale=round(k, 4))
+
+
+def refine_shift(src_rgb, ref_rgb, area, r=12):
+    """A small whole-garment shift that lines the source up with the reference picture (edges)."""
+    y0, y1, x0, x1 = area
+    es, er = edges(lum(src_rgb)), edges(lum(ref_rgb))
+    t = er[y0:y1, x0:x1]
+    best = (-9, 0, 0)
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            q = es[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+            s = float(((q - q.mean()) * (t - t.mean())).mean())
+            if s > best[0]:
+                best = (s, dx, dy)
+    return best[1], best[2]
+
+
+def shift(img, dx, dy, fill=255):
+    out = np.full_like(img, fill)
+    H, W = img.shape[:2]
+    out[max(0, dy):H + min(0, dy), max(0, dx):W + min(0, dx)] = img[max(0, -dy):H - max(0, dy), max(0, -dx):W - max(0, dx)]
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("folder")
+    args = ap.parse_args()
+    src = pathlib.Path(args.folder)
+    files = {p.stem: p for p in src.rglob("*") if p.suffix.lower() in pm.EXTS and not p.name.startswith(".")}
+    OUT.mkdir(parents=True, exist_ok=True)
+    report = {"patches": {}, "targets": {}, "old": {}}
+
+    # --- the jacket ------------------------------------------------------------------------------------------
+    suits = A / "suits"
+    M = flat(rgba(suits / f"{pm.MASTER}.webp"))
+    mcloth = top_cloth(suits, pm.MASTER)
+    report["old"] = {"jacket": JACKET_OLD, "vest": VEST_OLD, "ghost_vest": GVEST_OLD}
+    for name, style in JACKET.items():
+        f = files.get(f"model_front__{pm.MASTER}__pocket_{name}")
+        if not f:
+            print("missing", name); continue
+        al, info = pm.align_to(M.astype(np.uint8), pm.load(f))
+        S = np.asarray(al).astype(np.float32)
+        boxes = JACKET_NEW[style] + (JACKET_OLD if style in COVERS_OLD else [])
+        im, box = patch(S, region(mcloth.shape, boxes), mcloth, 512)
+        im.save(OUT / f"jacket__{style}.webp", lossless=True, method=6)
+        report["patches"][f"jacket__{style}"] = {**box, "align": info}
+        print(f"jacket {style:8s} box {box}")
+    for p in sorted(suits.glob("*.webp")):
+        key = p.stem
+        report["targets"][f"suits/{key}"] = locate(M, flat(rgba(p)), top_cloth(suits, key), as_locate(JACKET_OLD), mcloth)
+    print("jacket targets", sum(k.startswith("suits/") for k in report["targets"]))
+
+    # --- the jacket alone (the garment view): the same patches, each side scaled and moved onto the product
+    # shot's own flap pockets (its jacket is a little smaller and wider apart than on the model)
+    gdir = A / "ghost"
+    GJ = flat(rgba(gdir / f"{pm.MASTER}.webp"))
+    gjm = np.asarray(Image.open(gdir / f"{pm.MASTER}.mask.png"))[..., 0] > 127
+    split = json.loads((A / "ghost_report.json").read_text()).get("split", 853)
+    gjcloth = gjm.copy()
+    gjcloth[:, split:] = False
+    # each side: scale, the master's flap centre and the product shot's (measured by eye: the master's flaps are
+    # 65 x 50 px at (387.5, 655) and (637.5, 655); the product shot's 69 x 56 at (334.5, 602), 78 x 63 at (625, 598))
+    fits = [(1.1, 387.5, 655, 334.5, 602), (1.2, 637.5, 655, 625, 598)]
+    gsplit = int(round((fits[0][3] + fits[1][3]) / 2))
+
+    def to_ghost(img_or_mask, side):
+        k, sx, sy, tx, ty = fits[side]
+        if img_or_mask.ndim == 2:
+            m = Image.fromarray(img_or_mask.astype(np.uint8) * 255)
+            H, W = GJ.shape[:2]
+            out = m.transform((W, H), Image.AFFINE, (1 / k, 0, sx - tx / k, 0, 1 / k, sy - ty / k), resample=Image.BILINEAR, fillcolor=0)
+            return np.asarray(out) > 127
+        return warp_side(img_or_mask, k, sx, sy, tx, ty, GJ.shape[:2])
+
+    def box_to_ghost(b, side):
+        k, sx, sy, tx, ty = fits[side]
+        return tuple(int(round(v)) for v in (tx + (b[0] - sx) * k, ty + (b[1] - sy) * k, tx + (b[2] - sx) * k, ty + (b[3] - sy) * k))
+
+    gold = [box_to_ghost(b, i) for i, b in enumerate(JACKET_OLD)]
+    report["old"]["ghost_jacket"] = gold
+    for name, style in JACKET.items():
+        f = files.get(f"model_front__{pm.MASTER}__pocket_{name}")
+        if not f:
+            continue
+        al, _ = pm.align_to(M.astype(np.uint8), pm.load(f))
+        S = np.asarray(al).astype(np.float32)
+        boxes = JACKET_NEW[style] + (JACKET_OLD if style in COVERS_OLD else [])
+        S = despeck(S, region(mcloth.shape, boxes))
+        sides = [[b for b in boxes if ((b[0] + b[2]) / 2 < 512) == (i == 0)] for i in (0, 1)]
+        area = np.zeros(gjcloth.shape, bool)
+        for i in (0, 1):
+            if sides[i]:
+                area |= to_ghost(region(mcloth.shape, sides[i]), i)
+        side_img = np.where((np.arange(GJ.shape[1]) < gsplit)[None, :, None], to_ghost(S, 0), to_ghost(S, 1))
+        G = np.where(ndi.binary_dilation(area, iterations=MARGIN + 3)[..., None], side_img, GJ)
+        own = np.where((np.arange(GJ.shape[1]) < gsplit)[None, :], to_ghost(mcloth, 0), to_ghost(mcloth, 1))
+        im, box = patch(G, area, gjcloth, gsplit, own)
+        im.save(OUT / f"ghost_jacket__{style}.webp", lossless=True, method=6)
+        report["patches"][f"ghost_jacket__{style}"] = {**box, "align": {"scale": [round(float(f[0]), 3) for f in fits]}}
+        print(f"ghost jacket {style:8s} box {box}")
+    for p in sorted(gdir.glob("*.webp")):
+        key = p.stem
+        cl = np.asarray(Image.open(gdir / f"{key}.mask.png"))[..., 0] > 127
+        cl[:, split:] = False
+        report["targets"][f"ghost/{key}"] = locate(GJ, flat(rgba(p)), cl, as_locate(gold), gjcloth)
+    print("ghost jacket targets", sum(k.startswith("ghost/") and not k.startswith("ghost/vest/") for k in report["targets"]))
+
+    # --- the waistcoat on the model -------------------------------------------------------------------------
+    views = A / "views"
+    VREF = "front_vest__single_5_none_pointed"
+    VR = flat(rgba(views / f"{VREF}.webp"))
+    vcloth_ref = top_cloth(views, VREF)
+    vs = {}
+    for name in VEST:
+        f = files.get(f"model_front_vest__single_5_none_pointed__pocket_{name}")
+        al, _ = pm.align_to(M.astype(np.uint8), pm.load(f))
+        vs[name] = np.asarray(al).astype(np.float32)
+    dx, dy = refine_shift(vs["none"], VR, (330, 760, 300, 730))
+    vs = {k: shift(v, dx, dy) for k, v in vs.items()}
+    for name, style in VEST.items():
+        boxes = VEST_NEW[style] + (VEST_OLD if style in COVERS_OLD else [])
+        im, box = patch(vs[name], region(vcloth_ref.shape, boxes), vcloth_ref, 512)
+        im.save(OUT / f"vest__{style}.webp", lossless=True, method=6)
+        report["patches"][f"vest__{style}"] = {**box, "align": [int(dx), int(dy)]}
+        print(f"vest   {style:8s} box {box}")
+    for p in sorted(views.glob("front_vest__*.webp")):
+        key = p.stem
+        report["targets"][f"views/{key}"] = locate(VR, flat(rgba(p)), top_cloth(views, key), as_locate(VEST_OLD), vcloth_ref)
+    print("vest targets", sum(k.startswith("views/") for k in report["targets"]))
+
+    # --- the waistcoat alone (the garment view) -------------------------------------------------------------
+    gv = A / "ghost" / "vest"
+    GREF = "front__single_5_none_pointed"
+    ga = rgba(gv / f"{GREF}.webp")
+    GR = flat(ga)
+    gcloth_ref = np.asarray(Image.open(gv / f"{GREF}.mask.png"))[..., 0] > 127
+    gs = {}
+    for name in VEST:
+        f = files.get(f"vest_front__single_5_none_pointed__pocket_{name}")
+        gs[name], info = fit_box(f, ga[..., 3] > 128)
+    t0, t1, l0, l1 = bbox(ga[..., 3] > 128)
+    dx, dy = refine_shift(gs["none"], GR, (t0 + 20, t1 - 20, l0 + 20, l1 - 20))
+    gs = {k: shift(v, dx, dy) for k, v in gs.items()}
+    cx = (l0 + l1) // 2
+    for name, style in VEST.items():
+        boxes = GVEST_NEW[style] + (GVEST_OLD if style in COVERS_OLD else [])
+        im, box = patch(gs[name], region(gcloth_ref.shape, boxes), gcloth_ref, cx)
+        im.save(OUT / f"ghost_vest__{style}.webp", lossless=True, method=6)
+        report["patches"][f"ghost_vest__{style}"] = {**box, "align": {**info, "shift": [int(dx), int(dy)]}}
+        print(f"ghost  {style:8s} box {box}")
+    for p in sorted(gv.glob("front__*.webp")):
+        key = p.stem
+        cl = np.asarray(Image.open(gv / f"{key}.mask.png"))[..., 0] > 127
+        report["targets"][f"ghost/vest/{key}"] = locate(GR, flat(rgba(p)), cl, as_locate(GVEST_OLD), gcloth_ref)
+    print("ghost vest targets", sum(k.startswith("ghost/vest/") for k in report["targets"]))
+
+    (OUT / "pockets.json").write_text(json.dumps(report, indent=1))
+    weak = {k: v for k, v in report["targets"].items() if min(s[3] for s in v) < 0.25}
+    if weak:
+        print("WEAK matches (check by eye):", json.dumps(weak))
+
+
+if __name__ == "__main__":
+    main()

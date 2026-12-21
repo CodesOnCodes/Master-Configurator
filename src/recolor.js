@@ -21,10 +21,13 @@ import adjusters from './assets/views/adjusters.json';
 
 // Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own); 'ghost/back' is
 // the garment from behind (jacket__<vent>, trousers__<fit>_<cuffs>_<backPockets>); 'views' the model's other sides.
-const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/views/*.webp', './assets/views/*.png', './assets/ghost/vest/*.webp', './assets/ghost/vest/*.png', './assets/ghost/adjusters/*.webp', './assets/ghost/adjusters/*.png'], { eager: true, query: '?url', import: 'default' });
+const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/views/*.webp', './assets/views/*.png', './assets/ghost/vest/*.webp', './assets/ghost/vest/*.png', './assets/ghost/adjusters/*.webp', './assets/ghost/adjusters/*.png', './assets/pockets/*.webp'], { eager: true, query: '?url', import: 'default' });
 const urlFor = (set, key, ext) => urls[`./assets/${set}/${key}.${ext}`];
 // where the buttons are in each picture: [[x, y, r], ...] per key (tools/find_buttons.py)
 const buttonFiles = import.meta.glob(['./assets/suits/buttons.json', './assets/ghost/buttons.json', './assets/ghost/back/buttons.json', './assets/views/buttons.json', './assets/ghost/vest/buttons.json'], { eager: true, import: 'default' });
+// pocket styles (tools/process_pockets.py): soft-edged patches, and where each picture's own pockets are
+const pocketFiles = import.meta.glob('./assets/pockets/pockets.json', { eager: true, import: 'default' });
+const POCKETS = Object.values(pocketFiles)[0] ?? null;
 const buttonsFor = (set, key) => buttonFiles[`./assets/${set}/buttons.json`]?.[key] ?? null;
 
 // --- tuning knobs ---------------------------------------------------------
@@ -270,12 +273,120 @@ function backdropToShadow(img, mask) {
   }
 }
 
-function raw(set, key) {
+/** The pocket patch a picture takes for the chosen pockets (`pk`: { jacket, vest } styles), or null. */
+function pocketFor(set, key, pk) {
+  if (!pk || !POCKETS) return null;
+  const family = set === 'suits' ? 'jacket'
+    : set === 'ghost' ? 'ghost_jacket'
+    : set === 'views' && key.startsWith('front_vest__') ? 'vest'
+    : set === 'ghost/vest' && key.startsWith('front__') ? 'ghost_vest' : null;
+  const style = family === 'jacket' || family === 'ghost_jacket' ? pk.jacket : family ? pk.vest : null;
+  const name = `${family}__${style}`;
+  const box = style && POCKETS.patches[name];
+  const at = POCKETS.targets[`${set}/${key}`];
+  const url = urls[`./assets/pockets/${name}.webp`];
+  return box && at && url ? { box, at, url, old: POCKETS.old[family] } : null;
+}
+
+// a weighted gaussian blur (sum and weight blurred alike) on a small grid, separable
+function blurGrid(v, w, h, sigma) {
+  const r = Math.ceil(sigma * 3), k = [];
+  for (let i = -r; i <= r; i++) k.push(Math.exp(-(i * i) / (2 * sigma * sigma)));
+  const t = new Float32Array(w * h), o = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (let i = -r; i <= r; i++) { const xx = x + i; if (xx >= 0 && xx < w) s += v[y * w + xx] * k[i + r]; }
+    t[y * w + x] = s;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (let i = -r; i <= r; i++) { const yy = y + i; if (yy >= 0 && yy < h) s += t[yy * w + x] * k[i + r]; }
+    o[y * w + x] = s;
+  }
+  return o;
+}
+
+/**
+ * Other pockets (tools/process_pockets.py): the style's patch, taken from the owner's picture of ONE jacket or
+ * waistcoat, laid on this picture at its own pockets (a shift per side, found by the tool). The patch holds the
+ * pockets' detail as a ratio to its own broad shading; here it is multiplied by this picture's broad shading (the
+ * cloth's light round the pockets, the old pockets left out), so it takes this picture's light. Only on the top
+ * garment's cloth; the old pockets' few pixels the cloth mask left out (their deepest shadow) become cloth.
+ */
+const POCKET_GRID = 4;
+function applyPockets(img, mask, parts, patchImg, pocket) {
+  const w = img.width, h = img.height;
+  const io = img.data, mo = mask.data;
+  const P = pixels(patchImg).data;
+  const { box, at, old } = pocket;
+  const cloth = (p) => mo[p * 4] > 127 && parts[p] < 128 && io[p * 4 + 3] > 200;
+  for (let side = 0; side < 2; side++) {
+    const [dx, dy] = at[side];
+    const onSide = (x) => (x < box.split) === (side === 0);
+    const olds = old.filter(([x0, , x1]) => onSide((x0 + x1) / 2)).map(([x0, y0, x1, y1]) => [x0 + dx, y0 + dy, x1 + dx, y1 + dy]);
+    // the old pockets' pixels under the patch are cloth (their darkest shadow is not in the cloth mask)
+    for (const [x0, y0, x1, y1] of olds) {
+      for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) {
+        const px = x - dx - box.x, py = y - dy - box.y;
+        if (px < 0 || py < 0 || px >= box.w || py >= box.h || P[(py * box.w + px) * 4 + 3] < 128) continue;
+        const p = y * w + x, i = p * 4;
+        if (io[i + 3] > 200 && mo[i + 1] < 64 && parts[p] < 128) { mo[i] = 255; mo[i + 2] = 0; }
+      }
+    }
+    // this picture's broad shading round the patch, on a coarse grid: a narrow blur, and a wide one where the
+    // narrow one has too little cloth (inside the old pockets)
+    const M = 48;
+    const X0 = Math.max(0, box.x + dx - M), Y0 = Math.max(0, box.y + dy - M);
+    const X1 = Math.min(w, box.x + dx + box.w + M), Y1 = Math.min(h, box.y + dy + box.h + M);
+    const gw = Math.ceil((X1 - X0) / POCKET_GRID), gh = Math.ceil((Y1 - Y0) / POCKET_GRID);
+    const sum = new Float32Array(gw * gh), wt = new Float32Array(gw * gh);
+    const inOld = (x, y) => olds.some(([x0, y0, x1, y1]) => x >= x0 - 6 && x < x1 + 6 && y >= y0 - 6 && y < y1 + 6);
+    for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
+      const p = y * w + x;
+      if (!cloth(p) || inOld(x, y)) continue;
+      const i = p * 4, q = (((y - Y0) / POCKET_GRID) | 0) * gw + (((x - X0) / POCKET_GRID) | 0);
+      sum[q] += 0.299 * io[i] + 0.587 * io[i + 1] + 0.114 * io[i + 2];
+      wt[q]++;
+    }
+    const n8 = blurGrid(sum, gw, gh, 8 / POCKET_GRID), d8 = blurGrid(wt, gw, gh, 8 / POCKET_GRID);
+    const n24 = blurGrid(sum, gw, gh, 24 / POCKET_GRID), d24 = blurGrid(wt, gw, gh, 24 / POCKET_GRID);
+    const full = POCKET_GRID * POCKET_GRID;
+    const T = new Float32Array(gw * gh);
+    for (let q = 0; q < T.length; q++) {
+      const k = Math.min(1, d8[q] / (0.3 * full));
+      T[q] = (d8[q] > 0 ? n8[q] / d8[q] : 0) * k + (d24[q] > 0 ? n24[q] / d24[q] : 0) * (1 - k);
+    }
+    const Tat = (x, y) => {
+      const fx = Math.min(gw - 1, Math.max(0, (x - X0 + 0.5) / POCKET_GRID - 0.5)), fy = Math.min(gh - 1, Math.max(0, (y - Y0 + 0.5) / POCKET_GRID - 0.5));
+      const x0 = fx | 0, y0 = fy | 0, x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
+      const a = T[y0 * gw + x0] + (T[y0 * gw + x1] - T[y0 * gw + x0]) * tx;
+      const b = T[y1 * gw + x0] + (T[y1 * gw + x1] - T[y1 * gw + x0]) * tx;
+      return a + (b - a) * ty;
+    };
+    for (let py = 0; py < box.h; py++) {
+      const y = box.y + py + dy;
+      if (y < 0 || y >= h) continue;
+      for (let px = 0; px < box.w; px++) {
+        if (!onSide(box.x + px)) continue;
+        const x = box.x + px + dx;
+        if (x < 0 || x >= w) continue;
+        const j = (py * box.w + px) * 4, p = y * w + x;
+        if (!P[j + 3] || !cloth(p)) continue;
+        const a = P[j + 3] / 255, t = Tat(x, y) / 128, i = p * 4;
+        for (let c = 0; c < 3; c++) io[i + c] = Math.round(io[i + c] * (1 - a) + Math.min(255, P[j + c] * t) * a);
+      }
+    }
+  }
+}
+
+function raw(set, key, pk = null) {
+  const pocket = pocketFor(set, key, pk);
   return Promise.all([
     loadImg(urlFor(set, key, 'webp')),
     loadImg(urlFor(set, key, 'mask.png')),
     urlFor(set, key, 'parts.png') ? loadImg(urlFor(set, key, 'parts.png')) : null,
-  ]).then(([a, b, c]) => {
+    pocket ? loadImg(pocket.url) : null,
+  ]).then(([a, b, c, pkImg]) => {
     const ghost = set.startsWith('ghost');
     const img = pixels(a);
     const restored = set === 'suits' ? closeSeeThrough(img) : null;
@@ -295,6 +406,7 @@ function raw(set, key) {
     if (key.startsWith('front_vest__') && c) fitVestHem(img, mask, parts);
     if (key.startsWith('back_jacket__')) collarMarks(img, mask);
     if (!ghost) outlineToCloth(img, mask, parts, adjusters[key]?.buckles);
+    if (pkImg) applyPockets(img, mask, parts, pkImg, pocket);
     // (the shadow under each arm the waistcoat's mask let go of: shirt, painted as its shading by shirtMap)
     const armpits = key.startsWith('front_vest__') || key === 'back_vest' ? new Uint8Array(img.width * img.height) : null;
     if (key.startsWith('front_vest__')) trimArmholes(mask, armpits);
@@ -710,10 +822,13 @@ function softOf(data) {
   return soft;
 }
 
+/** The pockets' part of a picture's cache id ('' for the pictures' own pockets). */
+export const pocketId = (pk) => (pk && (pk.jacket || pk.vest) ? `#${pk.jacket ?? ''}.${pk.vest ?? ''}` : '');
+
 /** Load a variant's picture and mask. In the 'ghost' set the mask's G channel is the lining, painted like the tie. */
-export function loadVariant(key, set = 'suits') {
-  const id = `${set}/${key}`;
-  return remember(id, () => raw(set, key).then(finish));
+export function loadVariant(key, set = 'suits', pk = null) {
+  const id = `${set}/${key}${pocketId(pk)}`;
+  return remember(id, () => raw(set, key, pk).then(finish));
 }
 
 // how many of the (2r+1) square's pixels are set, per pixel, for a 0/1 map (summed-area table)
@@ -771,13 +886,13 @@ function grow(src, w, h, r) {
  * man in the same place (other fit, pleats or hem). The jacket, its soft edge (4 px) and everything above the belt
  * stay the jacket picture's own; so do the hands, unless they touch the legs.
  */
-export function loadDressed(base, legsKey, beltBottom, vestKey = null, band = null) {
-  const id = `${base.set}/${base.key}+${legsKey ?? ''}+${vestKey ?? ''}+${band ? `${band.set}/${band.key}` : ''}`;
+export function loadDressed(base, legsKey, beltBottom, vestKey = null, band = null, pk = null) {
+  const id = `${base.set}/${base.key}+${legsKey ?? ''}+${vestKey ?? ''}+${band ? `${band.set}/${band.key}` : ''}${pocketId(pk)}`;
   return remember(
     id,
     () =>
       Promise.all([
-        raw(base.set, base.key), legsKey ? raw('views', legsKey) : null, vestKey ? raw('views', vestKey) : null,
+        raw(base.set, base.key, pk), legsKey ? raw('views', legsKey) : null, vestKey ? raw('views', vestKey) : null,
         band ? raw(band.set, band.key) : null,
       ]).then(([J, T, V, D]) => {
         const { w, h } = J;

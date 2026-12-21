@@ -29,7 +29,7 @@ builds the images with AI.
   (`src/assets/people/<id>.webp`, cloth pixels filled from their neighbours), writes `zone.png` (R head, G left
   hand, B right hand, 0 on the master's cloth and tie), `fit.json` (each variant's head and hands shift against the
   master, a few px) and `report.json` (chip colour, warnings). Run:  `npm run people -- "<folder>"` (`--only`,
-  `--clean`). The page (`src/people.js`, `paint`'s `person` argument) lays the layer over the jacket picture,
+  `--clean`); after new jackets only `--fit-only` (no folder) to refit every jacket's head and hands. The page (`src/people.js`, `paint`'s `person` argument) lays the layer over the jacket picture,
   but only the PERSON changes: the picture's skin, hair, dark shadows and soft outline give way to the layer's skin,
   hair or background. The picture keeps its own cloth and tie (and the tie's red fringe), its shirt and collar (each
   jacket picture draws its collar to meet its own lapels; where both show shirt the picture's wins), and within
@@ -231,20 +231,42 @@ builds the images with AI.
   line along the front waistband's top is the shirt's shadow and stays shirt (taking it as the waistband's lit
   edge painted a pale staircase into the shirt; tried and dropped).
 
+## Pockets (jacket and waistcoat)
+- Order options `pockets` (Jacket step: flap, default, as photographed / jetted / slanted flap / flap with ticket
+  pocket / patch) and `vestPockets` (Waistcoat step: jetted, default, as photographed / jetted with a watch pocket /
+  flap / patch / none; flap and patch are greyed out with a double-breasted waistcoat, whose fronts overlap where
+  they would sit). Free for now (owner to confirm). In the order spec, summary and captions; a jacket pocket choice
+  turns to the front with the jacket on.
+- The owner sent each style on ONE picture only (jacket `single_2_notch_standard`, waistcoat `single_5_none_pointed`
+  on the model and alone). `tools/process_pockets.py` (`npm run pockets -- "<folder>"`, names in its docstring)
+  cuts each style's pockets as a soft-edged patch, `src/assets/pockets/<family>__<style>.webp` (families `jacket`,
+  `ghost_jacket`, `vest`, `ghost_vest`), from pocket boxes measured by eye on the aligned pictures (constants at its
+  top; the old pockets every picture has, and each style's own); the patch's RGB is the ratio to its own broad
+  shading (128 = 1). `pockets.json`: each patch's box and centre line (`split`), each target picture's per-side
+  shift (edge match on its own old pockets) and the old pockets' boxes. The garment view's jackets take the
+  on-model patches, each side scaled and moved onto the product shot's flaps (measured by eye, `fits` in the tool).
+- In the browser (`applyPockets` in `recolor.js`, while a picture is prepared; the pocket choice is part of the
+  picture's cache id, `pocketId`): the patch is multiplied by the picture's own broad shading round it (the old
+  pockets left out), on the top garment's cloth only; the old pockets' deepest shadow, not in the cloth mask,
+  becomes cloth. With the jacket on, the waistcoat keeps its own pockets (the jacket covers them).
+- Known: the replaced area's weave is the owner's picture's, a shade smoother on some product shots.
+
 ## Image rules (this is the part that breaks things)
 - File key: `style_buttons_lapel_width`, for example `double_6_peak_wide`.
-  style = single | double; buttons = 1,2,3 (single) / 4,6 (double); lapel = notch | peak; width = slim | standard | wide.
-- 30 jacket variants exist in `src/assets/suits/` (webp + mask). `src/variants.js` finds them automatically.
+  style = single | double; buttons = 1,2,3 (single) / 4,6 (double); lapel = notch | peak | shawl; width = slim | standard | wide.
+- 45 jacket variants exist in `src/assets/suits/` (webp + mask). `src/variants.js` finds them automatically.
   If a combination is missing the app picks the nearest and shows a "Preview approximate" badge.
 - Canvas is 1024x1536 portrait, white background. The master is `single_2_notch_standard`.
   `tools/process_model.py` aligns every raw image to the master (scale + shift) and builds the masks.
-  Run:  `python3 -I tools/process_model.py "<folder of raw images>"`   (`--only key1,key2`, `--clean`). Needs Python 3, numpy, scipy, Pillow.
+  Run:  `python3 -I tools/process_model.py "<folder of raw images>"`   (`--only key1,key2`, `--clean`). The folder must hold the raw
+  master too (to add variants, put a copy of the master beside them and use `--only`; `suits_report.json` keeps the
+  other variants' entries). Needs Python 3, numpy, scipy, Pillow.
 - Never resize or crop raw AI images by hand.
 - Generating variants with an AI image tool: ONE change per image, from the nearest parent (see `docs/prompts/`).
   Each prompt names its parent image. Use one AI tool for a whole chain. A failed image is never used as a parent.
   Count buttons and check the lapel by eye every time (AI often gets this wrong).
 - Cloth stays mid-grey in every master image. Colours come from code, never from the images.
-- Ghost-mannequin set: same 30 keys in `src/assets/ghost/` (webp + mask, canvas 1600x900, jacket left, trousers right).
+- Ghost-mannequin set: same 45 keys in `src/assets/ghost/` (webp + mask, canvas 1600x900, jacket left, trousers right).
   Mask: R = cloth (jacket + trousers, buttons included), G = lining, B = outline flag, A = 255 (where lining
   meets cloth, R and G are soft and add up to 255, so the two colours blend over about two pixels; `paint` in `recolor.js` handles
   that). The master is again
@@ -257,6 +279,8 @@ builds the images with AI.
 
 ## Commands
 - `npm install`, then `npm run dev` (http://localhost:5173)
+- `npm run pockets -- "<folder>"`: the pocket patches (see Pockets); run it again after the jacket, view or ghost
+  pictures change.
 - `tools/ad/genz/make.sh`: the Gen Z advert (`genz.mp4`, 1080x1920, about 54 s, not committed): suit states rendered as
   cut-outs by the app's own painter (`stills.cjs`), clips of the turn, tailoring, garment and phone (`clips.cjs`), cut on a
   140 BPM grid (`plan.py`) with kinetic type and flash / glitch cuts (`edit.py`) to a synthesised phonk beat (`music.py`).
@@ -305,9 +329,12 @@ builds the images with AI.
   load from Google Fonts in `index.html`; without a connection the page falls back to Georgia/system fonts.
 
 ## Status
-Done: 30 on-model front jackets (5 layouts x notch/peak x slim/standard/wide), fabric + tie recolour, pricing, order spec.
+Done: 45 on-model front jackets (5 layouts x notch/peak/shawl x slim/standard/wide; the 15 shawl ones from the owner's
+images, with their product shots, made with `process_model.py --only` / `npm run ghost -- --only` and
+`npm run parts`, `npm run buttons`, `npm run people -- --fit-only`; shawl is +$25 like peak: a demo price, owner to
+confirm), fabric + tie recolour, pricing, order spec.
 18 cloths in two collections (`group` in `FABRICS`: 'The plains', 'Stripes & checks'); prices confirmed by the owner.
-30 ghost-mannequin product views (same keys) in "The garment" view, and its back (3 vents x 8 trousers), with a lining choice (7 colours, all priced 0 until the
+45 ghost-mannequin product views (same keys) in "The garment" view, and its back (3 vents x 8 trousers), with a lining choice (7 colours, all priced 0 until the
 owner sets prices in `LININGS` in `src/config.js`; the lining is in the order spec).
 Trousers and the waistcoat in their own cloths (both views, order spec, summary). DEMO PRICING, not confirmed by the owner:
 the dearest of the suit's cloths' surcharges plus `SPLIT_CLOTH_FEE` ($20) for each cloth beyond the first, in `src/config.js`
@@ -328,9 +355,9 @@ mark where the shirt collar meets the jacket collar at the back (in the AI pictu
 centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trousers step) are free (confirmed by the
 owner). The faint dark-red tie hairline at the back of the collar now takes the shirt colour (see Shirt colour).
 Side adjusters (waistband option): done, from the owner's 4 images (see Side adjusters); free (confirmed by the owner).
+Pocket styles for the jacket and the waistcoat: done (see Pockets).
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
-- jacket pocket styles,
-  inside/lining view (beyond the lining that shows at the front), shirt collars.
+- inside/lining view (beyond the lining that shows at the front), shirt collars.
 - Later: order backend or admin sheet for the tailor, payments (Paystack/Flutterwave/Stripe), WhatsApp order option, hosting (Vercel),
   sizing guide, licence check on commercial use of AI-generated images.
 

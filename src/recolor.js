@@ -534,7 +534,7 @@ function raw(set, key, pk = null) {
     const restored = set === 'suits' ? closeSeeThrough(img) : null;
     const mask = pixels(b);
     if (!ghost) backdropToShadow(img, mask);
-    if (set === 'views') closeSlivers(img, mask);
+    if (set === 'views') { closeSlivers(img, mask); closeCuffHoles(img, mask); }
     const w = img.width, h = img.height;
     // trousers share per pixel, 0..255
     const parts = new Uint8Array(w * h);
@@ -767,6 +767,103 @@ function closeSlivers(img, mask) {
         d[i + 3] = 255;
       }
       x += k;
+    }
+  }
+}
+
+/**
+ * The view pictures (jacket off): the tool that cut the backdrop out took the brightest part of some white cuffs
+ * for backdrop, so the cuff has a see-through hole (up to 46 x 60 px in the waistcoat pictures; bites 5-12 px
+ * tall out of the cuff's lower edge in the trouser pictures; a slit beside the sleeve's placket from behind).
+ * The page's background showed through, white in any shirt colour. A see-through piece in the cuffs' rows that
+ * is small and short (the gaps between arm and body are 300 px tall), touches no cloth, and has the shirt round
+ * at least a third of its edge is made opaque and filled from the shirt round it, inwards (shirtMap then paints
+ * it as shirt).
+ */
+function closeCuffHoles(img, mask) {
+  const { width: w, height: h, data: d } = img;
+  const m = mask.data, n = w * h;
+  const ya = Math.round(h * 0.44), yb = Math.round(h * 0.58);
+  const shirtish = (q) => {
+    const i = q * 4;
+    if (d[i + 3] < 200 || m[i] > 100 || m[i + 1] > 100) return false;
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    return mx >= 150 && mx - mn <= 0.1 * mx + 6;
+  };
+  const seen = new Uint8Array(n), hole = new Uint8Array(n);
+  for (let p0 = ya * w; p0 < yb * w; p0++) {
+    if (seen[p0] || d[p0 * 4 + 3] >= 128) continue;
+    const piece = [p0], stack = [p0];
+    seen[p0] = 1;
+    let top = h, bot = 0, ringN = 0, ringShirt = 0, ringCloth = 0, big = false;
+    while (stack.length) {
+      const p = stack.pop(), x = p % w, y = (p / w) | 0;
+      if (y < top) top = y;
+      if (y > bot) bot = y;
+      for (const q of [p - w, p + w, x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1]) {
+        if (q < 0 || q >= n) continue;
+        if (d[q * 4 + 3] >= 128) {
+          ringN++;
+          if (m[q * 4] > 100) ringCloth++;
+          else if (shirtish(q)) ringShirt++;
+          continue;
+        }
+        if (seen[q]) continue;
+        seen[q] = 1; stack.push(q);
+        if (piece.length < 2500) piece.push(q); else big = true;
+      }
+    }
+    if (big || bot - top > 80 || !ringN || ringCloth > 0.05 * ringN || ringShirt < 0.34 * ringN) continue;
+    for (const p of piece) hole[p] = 1;
+  }
+  // a bite out of the cuff's lower edge that opens onto the backdrop beside the wrist: see-through pixels with
+  // shirt on both sides in their row (within 24 px) and something opaque within 12 px above and below
+  const opaque = (q) => q >= 0 && q < n && d[q * 4 + 3] >= 200;
+  const bite = new Uint8Array(n);
+  for (let y = ya; y < yb; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const p = y * w + x;
+      if (hole[p] || d[p * 4 + 3] >= 128) continue;
+      let l = false, r = false, u = false, dn = false;
+      for (let k = 1; k <= 24 && !l && x - k >= 0; k++) { if (opaque(p - k)) { l = shirtish(p - k); break; } }
+      for (let k = 1; k <= 24 && !r && x + k < w; k++) { if (opaque(p + k)) { r = shirtish(p + k); break; } }
+      if (!l || !r) continue;
+      for (let k = 1; k <= 12 && !u; k++) u = opaque(p - k * w);
+      for (let k = 1; k <= 12 && !dn; k++) dn = opaque(p + k * w);
+      if (u && dn) bite[p] = 1;
+    }
+  }
+  for (let p = ya * w; p < yb * w; p++) if (bite[p]) hole[p] = 1;
+  // and each hole's soft rim (part see-through) with it, or a faint ring of the page showed round the repair
+  for (let pass = 0; pass < 2; pass++) {
+    const rim = [];
+    for (let p = ya * w; p < yb * w; p++) {
+      if (hole[p] || d[p * 4 + 3] >= 250 || m[p * 4] > 100) continue;
+      const x = p % w;
+      if (hole[p - w] || hole[p + w] || (x > 0 && hole[p - 1]) || (x < w - 1 && hole[p + 1])) rim.push(p);
+    }
+    for (const p of rim) hole[p] = 1;
+  }
+  // fill inwards: each step, the hole's pixels beside the shirt (or beside pixels already filled) take the mean
+  // of those neighbours
+  const done = new Uint8Array(n);
+  for (let step = 0; step < 40; step++) {
+    const add = [];
+    for (let p = ya * w; p < yb * w; p++) {
+      if (!hole[p] || done[p]) continue;
+      const x = p % w;
+      let r = 0, g = 0, b = 0, k = 0;
+      for (const q of [p - w, p + w, x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w - 1, p - w + 1, p + w - 1, p + w + 1]) {
+        if (q < 0 || q >= n || !(done[q] || (!hole[q] && shirtish(q)))) continue;
+        r += d[q * 4]; g += d[q * 4 + 1]; b += d[q * 4 + 2]; k++;
+      }
+      if (k) add.push(p, r / k, g / k, b / k);
+    }
+    if (!add.length) break;
+    for (let j = 0; j < add.length; j += 4) {
+      const p = add[j], i = p * 4;
+      d[i] = Math.round(add[j + 1]); d[i + 1] = Math.round(add[j + 2]); d[i + 2] = Math.round(add[j + 3]); d[i + 3] = 255;
+      done[p] = 1;
     }
   }
 }

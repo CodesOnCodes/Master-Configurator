@@ -133,7 +133,14 @@ builds the images with AI.
   shirt as shirt (cuffs' band: a few px above something not cloth, across most of the row; collar: above 16% of
   the height, very light). The shirt's soft outline against the backdrop is painted too (no light rim).
   `closeSlivers` (view pictures): small see-through pieces (<= 250 px, at most 6 px across) inside the shirt
-  (beside the sleeve placket in `back_vest`) are made opaque. `mendCuffs` (another model): his hand layer brings
+  (beside the sleeve placket in `back_vest`) are made opaque. `closeCuffHoles` (view pictures): the tool took the
+  brightest part of some white cuffs for backdrop (holes up to 46 x 60 px in 15 of the waistcoat pictures, bites
+  5-12 px tall out of the cuff's lower edge in the trouser and adjuster pictures, a slit beside the back sleeve's
+  placket), so the page showed white through them in any shirt colour. A see-through piece in the cuffs' rows
+  (44-58% of the height) that is small (< 2500 px), at most 80 px tall, touches no cloth and has shirt round a third
+  of its edge, or a see-through pixel with shirt on both sides in its row (24 px) and something opaque within 12 px
+  above and below, is made opaque with its soft rim and filled inwards from the shirt round it (all changes stay
+  on the cuffs and sleeves; checked on all 46 pictures). `mendCuffs` (another model): his hand layer brings
   a sliver of his own cuff; its light rim and shadowed edge take the shirt colour, and holes or specks inside the
   cuff with shirt above and on both sides (or above and below) take the shirt around them; a hole under a cuff
   is filled only inside the cuff, never beside a narrower wrist.

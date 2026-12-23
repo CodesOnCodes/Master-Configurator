@@ -1,0 +1,302 @@
+{
+ "double_4_notch_slim": {
+  "scale": 0.9366,
+  "dx": 16,
+  "dy": 5,
+  "trousers_match": 0.966,
+  "jacket_overlap": 0.918,
+  "split_clear": true,
+  "cloth_px": 455985,
+  "lining_px": 127928
+ },
+ "double_4_notch_standard": {
+  "scale": 0.9343,
+  "dx": 17,
+  "dy": 4,
+  "trousers_match": 0.967,
+  "jacket_overlap": 0.902,
+  "split_clear": true,
+  "cloth_px": 461209,
+  "lining_px": 120937
+ },
+ "double_4_notch_wide": {
+  "scale": 0.9317,
+  "dx": 20,
+  "dy": 5,
+  "trousers_match": 0.967,
+  "jacket_overlap": 0.895,
+  "split_clear": true,
+  "cloth_px": 452151,
+  "lining_px": 128369
+ },
+ "double_4_peak_slim": {
+  "scale": 0.9332,
+  "dx": 17,
+  "dy": 6,
+  "trousers_match": 0.965,
+  "jacket_overlap": 0.915,
+  "split_clear": true,
+  "cloth_px": 436781,
+  "lining_px": 148088
+ },
+ "double_4_peak_standard": {
+  "scale": 0.9329,
+  "dx": 18,
+  "dy": 6,
+  "trousers_match": 0.966,
+  "jacket_overlap": 0.903,
+  "split_clear": true,
+  "cloth_px": 435238,
+  "lining_px": 147463
+ },
+ "double_4_peak_wide": {
+  "scale": 0.9354,
+  "dx": 15,
+  "dy": 5,
+  "trousers_match": 0.967,
+  "jacket_overlap": 0.913,
+  "split_clear": true,
+  "cloth_px": 455326,
+  "lining_px": 133492
+ },
+ "double_6_notch_slim": {
+  "scale": 0.9354,
+  "dx": 18,
+  "dy": 6,
+  "trousers_match": 0.969,
+  "jacket_overlap": 0.904,
+  "split_clear": true,
+  "cloth_px": 464122,
+  "lining_px": 118521
+ },
+ "double_6_notch_standard": {
+  "scale": 0.9321,
+  "dx": 20,
+  "dy": 6,
+  "trousers_match": 0.966,
+  "jacket_overlap": 0.9,
+  "split_clear": true,
+  "cloth_px": 458574,
+  "lining_px": 121766
+ },
+ "double_6_notch_wide": {
+  "scale": 0.9329,
+  "dx": 18,
+  "dy": 5,
+  "trousers_match": 0.966,
+  "jacket_overlap": 0.901,
+  "split_clear": true,
+  "cloth_px": 455182,
+  "lining_px": 125974
+ },
+ "double_6_peak_slim": {
+  "scale": 0.9332,
+  "dx": 18,
+  "dy": 5,
+  "trousers_match": 0.966,
+  "jacket_overlap": 0.916,
+  "split_clear": true,
+  "cloth_px": 458123,
+  "lining_px": 121523
+ },
+ "double_6_peak_standard": {
+  "scale": 0.9332,
+  "dx": 19,
+  "dy": 6,
+  "trousers_match": 0.966,
+  "jacket_overlap": 0.914,
+  "split_clear": true,
+  "cloth_px": 446384,
+  "lining_px": 145273
+ },
+ "double_6_peak_wide": {
+  "scale": 0.9366,
+  "dx": 15,
+  "dy": 5,
+  "trousers_match": 0.966,
+  "jacket_overlap": 0.91,
+  "split_clear": true,
+  "cloth_px": 452016,
+  "lining_px": 133462
+ },
+ "single_1_notch_slim": {
+  "scale": 0.9373,
+  "dx": 15,
+  "dy": 1,
+  "trousers_match": 0.971,
+  "jacket_overlap": 0.911,
+  "split_clear": true,
+  "cloth_px": 425990,
+  "lining_px": 157462
+ },
+ "single_1_notch_standard": {
+  "scale": 0.9377,
+  "dx": 14,
+  "dy": 2,
+  "trousers_match": 0.965,
+  "jacket_overlap": 0.921,
+  "split_clear": true,
+  "cloth_px": 454617,
+  "lining_px": 129822
+ },
+ "single_1_notch_wide": {
+  "scale": 0.9392,
+  "dx": 13,
+  "dy": 1,
+  "trousers_match": 0.963,
+  "jacket_overlap": 0.915,
+  "split_clear": true,
+  "cloth_px": 404852,
+  "lining_px": 191119
+ },
+ "single_1_peak_slim": {
+  "scale": 0.941,
+  "dx": 12,
+  "dy": 2,
+  "trousers_match": 0.967,
+  "jacket_overlap": 0.917,
+  "split_clear": true,
+  "cloth_px": 424836,
+  "lining_px": 161409
+ },
+ "single_1_peak_standard": {
+  "scale": 0.9399,
+  "dx": 14,
+  "dy": 1,
+  "trousers_match": 0.973,
+  "jacket_overlap": 0.9,
+  "split_clear": true,
+  "cloth_px": 421937,
+  "lining_px": 169871
+ },
+ "single_1_peak_wide": {
+  "scale": 0.9399,
+  "dx": 14,
+  "dy": 1,
+  "trousers_match": 0.971,
+  "jacket_overlap": 0.911,
+  "split_clear": true,
+  "cloth_px": 433640,
+  "lining_px": 151783
+ },
+ "single_2_notch_slim": {
+  "scale": 0.934,
+  "dx": 18,
+  "dy": 2,
+  "trousers_match": 0.971,
+  "jacket_overlap": 0.909,
+  "split_clear": true,
+  "cloth_px": 422498,
+  "lining_px": 162192
+ },
+ "single_2_notch_standard": {
+  "scale": 0.9366,
+  "dx": 18,
+  "dy": 2,
+  "trousers_match": 0.968,
+  "jacket_overlap": 0.917,
+  "split_clear": true,
+  "cloth_px": 431176,
+  "lining_px": 158889
+ },
+ "single_2_notch_wide": {
+  "scale": 0.9332,
+  "dx": 19,
+  "dy": 6,
+  "trousers_match": 0.965,
+  "jacket_overlap": 0.916,
+  "split_clear": true,
+  "cloth_px": 420245,
+  "lining_px": 165561
+ },
+ "single_2_peak_slim": {
+  "scale": 0.9392,
+  "dx": 13,
+  "dy": 5,
+  "trousers_match": 0.969,
+  "jacket_overlap": 0.926,
+  "split_clear": true,
+  "cloth_px": 417919,
+  "lining_px": 176469
+ },
+ "single_2_peak_standard": {
+  "scale": 0.9321,
+  "dx": 19,
+  "dy": 7,
+  "trousers_match": 0.964,
+  "jacket_overlap": 0.921,
+  "split_clear": true,
+  "cloth_px": 428653,
+  "lining_px": 157863
+ },
+ "single_2_peak_wide": {
+  "scale": 0.931,
+  "dx": 19,
+  "dy": 9,
+  "trousers_match": 0.968,
+  "jacket_overlap": 0.909,
+  "split_clear": true,
+  "cloth_px": 428103,
+  "lining_px": 150721
+ },
+ "single_3_notch_slim": {
+  "scale": 0.9354,
+  "dx": 15,
+  "dy": 3,
+  "trousers_match": 0.963,
+  "jacket_overlap": 0.912,
+  "split_clear": true,
+  "cloth_px": 430929,
+  "lining_px": 147790
+ },
+ "single_3_notch_standard": {
+  "scale": 0.9329,
+  "dx": 18,
+  "dy": 3,
+  "trousers_match": 0.966,
+  "jacket_overlap": 0.896,
+  "split_clear": true,
+  "cloth_px": 430945,
+  "lining_px": 145498
+ },
+ "single_3_notch_wide": {
+  "scale": 0.924,
+  "dx": 25,
+  "dy": 11,
+  "trousers_match": 0.968,
+  "jacket_overlap": 0.905,
+  "split_clear": true,
+  "cloth_px": 421537,
+  "lining_px": 159690
+ },
+ "single_3_peak_slim": {
+  "scale": 0.9404,
+  "dx": 12,
+  "dy": 2,
+  "trousers_match": 0.97,
+  "jacket_overlap": 0.924,
+  "split_clear": true,
+  "cloth_px": 417630,
+  "lining_px": 170140
+ },
+ "single_3_peak_standard": {
+  "scale": 0.9351,
+  "dx": 17,
+  "dy": 3,
+  "trousers_match": 0.968,
+  "jacket_overlap": 0.913,
+  "split_clear": true,
+  "cloth_px": 420289,
+  "lining_px": 165527
+ },
+ "single_3_peak_wide": {
+  "scale": 0.9303,
+  "dx": 19,
+  "dy": 10,
+  "trousers_match": 0.963,
+  "jacket_overlap": 0.927,
+  "split_clear": true,
+  "cloth_px": 431416,
+  "lining_px": 148270
+ }
+}

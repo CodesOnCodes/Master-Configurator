@@ -146,8 +146,10 @@ def trouser_outline(fg, v, side):
     return (fg & ~side) | t
 
 
-def masks(rgb, split, find_lining=True):
-    """returns cloth, lining, edge (bool) and alpha (uint8). find_lining=False for the backs (no lining shows)."""
+def masks(rgb, split, find_lining=True, centre_frac=0.2):
+    """returns cloth, lining, edge (bool) and alpha (uint8). find_lining=False for the backs (no lining shows).
+    centre_frac: how far from the jacket's centre the lining may run (a share of its width; the jacket worn open
+    shows more of it)."""
     rgb = rgb.astype(np.int16)
     h, w, _ = rgb.shape
     xx = np.ones((h, 1)) * np.arange(w)[None, :]
@@ -199,14 +201,14 @@ def masks(rgb, split, find_lining=True):
     # belong to the cloth and are recoloured with it, as in the on-model view (buttons come out tonal).
     jl, jr, _, _ = box(rgb[:, :split].astype(np.uint8))
     jcx, jw = (jl + jr) / 2, jr - jl
-    centre = np.abs(xx - jcx) < 0.2 * jw
+    centre = np.abs(xx - jcx) < centre_frac * jw
     dark = inner & (v < 0.24)
     dl, _ = ndi.label(dark)
     lining = np.zeros_like(dark)
     for i, sl in enumerate(ndi.find_objects(dl)):
         comp = dl[sl] == i + 1
         x = (sl[1].start + sl[1].stop) / 2
-        if find_lining and x < split and comp.sum() > 1800 and abs(x - jcx) < 0.2 * jw:
+        if find_lining and x < split and comp.sum() > 1800 and abs(x - jcx) < centre_frac * jw:
             lining[sl] |= comp
     # Thin dark stalks (the shadow along a lapel edge, the line where the fronts overlap) are not lining:
     # take them off before anything is filled, or the lining colour runs down the lapels.

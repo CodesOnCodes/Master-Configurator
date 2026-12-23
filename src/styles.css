@@ -1169,6 +1169,17 @@ summary:hover { color: var(--gold-hi); }
 .salon-side button:hover:not(:disabled) { color: #f3ead6; }
 .salon-side button.on { background: rgba(201, 169, 110, 0.22); color: var(--gold-hi); }
 .salon-side button:disabled { opacity: 0.35; cursor: not-allowed; }
+/* (Open: a separate toggle, set apart from the Front / Back choice by a hairline) */
+.salon-side .salon-open { position: relative; margin-left: 7px; }
+.salon-side .salon-open::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 22%;
+  bottom: 22%;
+  width: 1px;
+  background: rgba(201, 169, 110, 0.3);
+}
 .gbar-choice {
   padding: 7px 14px;
   border: 1px solid var(--line);

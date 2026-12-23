@@ -22,10 +22,10 @@ import adjusters from './assets/views/adjusters.json';
 // Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own); 'ghost/back' is
 // the garment from behind (jacket__<vent>, trousers__<fit>_<cuffs>_<backPockets>); 'views' the model's other sides;
 // 'open' the jackets worn open (same keys as 'suits', tools/process_open.py).
-const urls = import.meta.glob(['./assets/suits/*', './assets/open/*.webp', './assets/open/*.png', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/views/*.webp', './assets/views/*.png', './assets/ghost/vest/*.webp', './assets/ghost/vest/*.png', './assets/ghost/adjusters/*.webp', './assets/ghost/adjusters/*.png', './assets/pockets/*.webp', './assets/pockets/*.plain.png'], { eager: true, query: '?url', import: 'default' });
+const urls = import.meta.glob(['./assets/suits/*', './assets/open/*.webp', './assets/open/*.png', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/ghost/open/*.webp', './assets/ghost/open/*.png', './assets/views/*.webp', './assets/views/*.png', './assets/ghost/vest/*.webp', './assets/ghost/vest/*.png', './assets/ghost/adjusters/*.webp', './assets/ghost/adjusters/*.png', './assets/pockets/*.webp', './assets/pockets/*.plain.png'], { eager: true, query: '?url', import: 'default' });
 const urlFor = (set, key, ext) => urls[`./assets/${set}/${key}.${ext}`];
 // where the buttons are in each picture: [[x, y, r], ...] per key (tools/find_buttons.py)
-const buttonFiles = import.meta.glob(['./assets/suits/buttons.json', './assets/open/buttons.json', './assets/ghost/buttons.json', './assets/ghost/back/buttons.json', './assets/views/buttons.json', './assets/ghost/vest/buttons.json'], { eager: true, import: 'default' });
+const buttonFiles = import.meta.glob(['./assets/suits/buttons.json', './assets/open/buttons.json', './assets/ghost/buttons.json', './assets/ghost/back/buttons.json', './assets/ghost/open/buttons.json', './assets/views/buttons.json', './assets/ghost/vest/buttons.json'], { eager: true, import: 'default' });
 // pocket styles (tools/process_pockets.py): soft-edged patches, and where each picture's own pockets are
 const pocketFiles = import.meta.glob('./assets/pockets/pockets.json', { eager: true, import: 'default' });
 const POCKETS = Object.values(pocketFiles)[0] ?? null;
@@ -288,7 +288,7 @@ function backdropToShadow(img, mask) {
 function pocketFor(set, key, pk) {
   if (!pk || !POCKETS) return null;
   const family = set === 'suits' || set === 'open' ? 'jacket'
-    : set === 'ghost' ? 'ghost_jacket'
+    : set === 'ghost' || set === 'ghost/open' ? 'ghost_jacket'
     : set === 'views' && key.startsWith('front_vest__') ? 'vest'
     : set === 'ghost/vest' && key.startsWith('front__') ? 'ghost_vest' : null;
   const style = family === 'jacket' || family === 'ghost_jacket' ? pk.jacket : family ? pk.vest : null;
@@ -379,7 +379,9 @@ function applyPockets(img, mask, parts, patchImg, pocket, plainImg = null) {
   const cloth = (p) => mo[p * 4] > 127 && parts[p] < 128 && io[p * 4 + 3] > 200;
   for (let side = 0; side < 2; side++) {
     // [dx, dy, gain, score] or, for a jacket worn open, [dx, dy, gain, score, kx, ky]: the patch scaled about
-    // this side's old flap centre, then moved by (dx, dy)
+    // this side's old flap centre, then moved by (dx, dy); null where no flap shows (the garment worn open: the
+    // front curls round it), and the side is left as photographed
+    if (!at[side]) continue;
     const [dx, dy, , , kx = 1, ky = 1] = at[side];
     const onSide = (x) => (x < box.split) === (side === 0);
     const mine = old.filter(([x0, , x1]) => onSide((x0 + x1) / 2));

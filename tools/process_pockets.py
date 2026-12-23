@@ -329,6 +329,110 @@ def open_targets(report):
     print("open jacket targets", sum(k.startswith("open/") for k in report["targets"]))
 
 
+# The garment worn open (src/assets/ghost/open/): as on the model, the fronts swing out and the flaps show
+# foreshortened at their outer edges (about 40 x 54 px against the buttoned product shot's 70 x 63), or not at all
+# (single_1_notch_wide's fronts curl round them). Each flap is found by matching one picture's, measured by eye
+# (GHOST_OPEN_REF_FLAPS: welt top to flap foot), on the brightness less its broad light; a side whose best match
+# stays below GHOST_OPEN_MIN is stored as null and the page leaves it as photographed.
+GHOST_OPEN_REF = "single_1_notch_slim"
+GHOST_OPEN_REF_FLAPS = [(301, 558, 342, 612), (632, 556, 671, 610)]
+GHOST_FLAPS = [(299, 570, 369, 633), (587, 568, 663, 633)]  # the buttoned ghost master's, measured the same way
+GHOST_OPEN_MIN = 0.45
+# flaps half round the fronts' edge, where the match failed or fell on plain cloth: measured by eye (x0, y0, x1, y1),
+# or None where the side shows no flap
+GHOST_OPEN_BY_EYE = {
+    "double_4_peak_standard": {1: (655, 562, 681, 612)},
+    "single_2_notch_slim": {1: None},
+    "single_2_notch_standard": {1: (660, 562, 686, 623)},
+    "single_2_notch_wide": {1: None},
+    "single_2_peak_slim": {0: (290, 558, 311, 613), 1: None},
+    "single_2_peak_standard": {1: (663, 560, 690, 617)},
+    "single_3_notch_wide": {0: (300, 562, 324, 618), 1: (659, 562, 686, 618)},
+}
+
+
+def ghost_open_detail(key, split):
+    T = flat(rgba(A / "ghost" / "open" / f"{key}.webp"))
+    m = np.asarray(Image.open(A / "ghost" / "open" / f"{key}.mask.png"))
+    c = (m[..., 0] > 127) & (m[..., 1] < 64)
+    c[:, split:] = False
+    L = lum(T)
+    ref = np.median(L[c])
+    L = ndi.gaussian_filter(np.where(c & (L > 0.6 * ref), L, ref), 0.7)
+    return L - ndi.uniform_filter(L, 25)
+
+
+def ghost_open_flap(det, tpl_det, side, pad=8):
+    """The flap's box in an open product shot (det), from the reference picture's (tpl_det); scale 0.75 - 1.3
+    across (the fronts turn more or less), 0.85 - 1.15 down."""
+    x0, y0, x1, y1 = GHOST_OPEN_REF_FLAPS[side]
+    tpl = tpl_det[y0 - pad:y1 + pad, x0 - pad:x1 + pad]
+    th, tw = tpl.shape
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+
+    def scores(kx, ky, dxs, dys):
+        t = np.asarray(Image.fromarray(tpl).resize((int(round(tw * kx)), int(round(th * ky))), Image.BILINEAR))
+        t = (t - t.mean()) / (t.std() + 1e-6)
+        h, w = t.shape
+        out = []
+        for dy in dys:
+            for dx in dxs:
+                X, Y = int(round(cx + dx - w / 2)), int(round(cy + dy - h / 2))
+                q = det[Y:Y + h, X:X + w]
+                if q.shape != t.shape:
+                    continue
+                out.append((float(((q - q.mean()) / (q.std() + 1e-6) * t).mean()), kx, ky, dx, dy))
+        return out
+
+    best = (-9, 1, 1, 0, 0)
+    for kx in np.arange(0.75, 1.31, 0.05):
+        for ky in np.arange(0.85, 1.16, 0.05):
+            best = max([best] + scores(kx, ky, range(-44, 45, 2), range(-30, 31, 2)))
+    _, a, b, c0, d0 = best
+    for kx in np.clip(np.arange(a - 0.04, a + 0.041, 0.02), 0.75, 1.3):
+        for ky in np.arange(b - 0.04, b + 0.041, 0.02):
+            best = max([best] + scores(kx, ky, range(c0 - 1, c0 + 2), range(d0 - 1, d0 + 2)))
+    s, kx, ky, dx, dy = best
+    w, h = (x1 - x0) * kx, (y1 - y0) * ky
+    return round(s, 3), (cx + dx - w / 2, cy + dy - h / 2, cx + dx + w / 2, cy + dy + h / 2)
+
+
+def ghost_open_targets(report):
+    """The garment worn open (src/assets/ghost/open/, tools/process_ghost_open.py): each side's flap found
+    (ghost_open_flap), stored as open_targets does ([dx, dy, gain, score, kx, ky] about the ghost jacket's old
+    pockets' centre), or null where no flap shows."""
+    odir = A / "ghost" / "open"
+    if not odir.exists():
+        return
+    split = json.loads((A / "ghost_report.json").read_text()).get("split", 853)
+    gold = report["old"]["ghost_jacket"]
+    ref = ghost_open_detail(GHOST_OPEN_REF, split)
+    for p in sorted(odir.glob("*.webp")):
+        key = p.stem
+        det = ghost_open_detail(key, split)
+        sides = []
+        for side in (0, 1):
+            if side in GHOST_OPEN_BY_EYE.get(key, {}):
+                score, b = 1.0, GHOST_OPEN_BY_EYE[key][side]
+            else:
+                score, b = ghost_open_flap(det, ref, side)
+            if b is None or score < GHOST_OPEN_MIN:
+                sides.append(None)
+                continue
+            mx0, my0, mx1, my1 = GHOST_FLAPS[side]
+            ox0, oy0, ox1, oy1 = [q for q in gold if ((q[0] + q[2]) / 2 < split / 2) == (side == 0)][0]
+            O = ((ox0 + ox1) / 2, (oy0 + oy1) / 2)
+            F = ((mx0 + mx1) / 2, (my0 + my1) / 2)
+            kx, ky = (b[2] - b[0]) / (mx1 - mx0), (b[3] - b[1]) / (my1 - my0)
+            T = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+            dx = T[0] - O[0] - kx * (F[0] - O[0])
+            dy = T[1] - O[1] - ky * (F[1] - O[1])
+            sides.append([int(round(dx)), int(round(dy)), 1.0, score, round(kx, 4), round(ky, 4)])
+        report["targets"][f"ghost/open/{key}"] = sides
+        print(f"ghost open {key:26s} {sides}", flush=True)
+    print("ghost open targets", sum(k.startswith("ghost/open/") for k in report["targets"]))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("folder", nargs="?", default="")
@@ -338,8 +442,10 @@ def main():
     if args.open_only:
         report = json.loads((OUT / "pockets.json").read_text())
         open_targets(report)
+        ghost_open_targets(report)
         (OUT / "pockets.json").write_text(json.dumps(report, indent=1))
-        weak = {k: v for k, v in report["targets"].items() if k.startswith("open/") and min(s[3] for s in v) < 0.45}
+        weak = {k: v for k, v in report["targets"].items() if (k.startswith("open/") or k.startswith("ghost/open/"))
+                and min((s[3] for s in v if s), default=0) < 0.45}
         if weak:
             print("WEAK matches (check by eye):", json.dumps(weak))
         return
@@ -428,7 +534,8 @@ def main():
         cl = np.asarray(Image.open(gdir / f"{key}.mask.png"))[..., 0] > 127
         cl[:, split:] = False
         report["targets"][f"ghost/{key}"] = locate(GJ, flat(rgba(p)), cl, as_locate(gold), gjcloth)
-    print("ghost jacket targets", sum(k.startswith("ghost/") and not k.startswith("ghost/vest/") for k in report["targets"]))
+    print("ghost jacket targets", sum(k.startswith("ghost/") and not k.startswith("ghost/vest/") and not k.startswith("ghost/open/") for k in report["targets"]))
+    ghost_open_targets(report)
 
     # --- the waistcoat on the model -------------------------------------------------------------------------
     views = A / "views"
@@ -482,7 +589,7 @@ def main():
     print("ghost vest targets", sum(k.startswith("ghost/vest/") for k in report["targets"]))
 
     (OUT / "pockets.json").write_text(json.dumps(report, indent=1))
-    weak = {k: v for k, v in report["targets"].items() if min(s[3] for s in v) < 0.45}
+    weak = {k: v for k, v in report["targets"].items() if min((s[3] for s in v if s), default=0) < 0.45}
     if weak:
         print("WEAK matches (check by eye):", json.dumps(weak))
 

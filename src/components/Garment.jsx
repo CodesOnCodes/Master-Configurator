@@ -30,6 +30,8 @@ function crops(geo) {
 const BACKS = new Set(Object.keys(import.meta.glob('../assets/ghost/back/*.webp')).map((p) => p.split('/').pop().replace('.webp', '')));
 const backKeys = (c) => ({ jacket: `jacket__${c.vent}`, trousers: `trousers__${c.fit}_${c.cuffs}_${c.backPockets}` });
 const HAS_BACK = (c) => { const k = backKeys(c); return BACKS.has(k.jacket) && BACKS.has(k.trousers); };
+// the jacket worn open (tools/process_ghost_open.py): a viewing choice, from the front; no shawl lapel
+const OPENS = new Set(Object.keys(import.meta.glob('../assets/ghost/open/*.webp')).map((p) => p.split('/').pop().replace('.webp', '')));
 // side adjusters (tools/process_adjusters.py): from the front the whole trousers half, from behind the waistband band
 const ADJ = Object.values(import.meta.glob('../assets/ghost/adjusters/report.json', { eager: true, import: 'default' }))[0] ?? null;
 const adjBand = (c, back) => {
@@ -131,6 +133,9 @@ export default function Garment({ config, onChange, onClose }) {
   const [tab, setTab] = useState('cloth'); // which choice the bar shows
   const [side, setSide] = useState('front'); // the garment seen from the front or from behind
   const back = side === 'back' && HAS_BACK(config);
+  const [worn, setWorn] = useState(false); // the jacket worn open (from the front)
+  const openOk = OPENS.has(variant.key);
+  const isOpen = worn && openOk && !back;
   const vest = HAS_VEST(config, back);
   const pieces = PIECES.filter((id) => id !== 'waistcoat' || vest);
   const sources = useRef({});
@@ -145,7 +150,7 @@ export default function Garment({ config, onChange, onClose }) {
     let alive = true;
     const want = back
       ? [['jacket', bk.jacket, 'ghost/back'], ['trousers', bk.trousers, 'ghost/back']]
-      : [['both', variant.key, 'ghost']];
+      : [['both', variant.key, isOpen ? 'ghost/open' : 'ghost']];
     if (vest) want.push(['waistcoat', vestKey(config, back), 'ghost/vest']);
     const band = adjBand(config, back);
     // other pockets (tools/process_pockets.py): the jacket's and the waistcoat's, from the front
@@ -195,7 +200,7 @@ export default function Garment({ config, onChange, onClose }) {
     return () => {
       alive = false;
     };
-  }, [back, back ? bk.jacket : variant.key, back ? bk.trousers : '', vest ? vestKey(config, back) : '', vest ? config.vestPockets : '', config.pockets, config.waistband, config.fit, fabric, trousers, vestC, lining, button]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [back, isOpen, back ? bk.jacket : variant.key, back ? bk.trousers : '', vest ? vestKey(config, back) : '', vest ? config.vestPockets : '', config.pockets, config.waistband, config.fit, fabric, trousers, vestC, lining, button]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dialog behaviour: Escape closes, page behind does not scroll, focus starts on the close button.
   const close = () => {
@@ -320,7 +325,8 @@ export default function Garment({ config, onChange, onClose }) {
         {
           id: 'buttons',
           piece: 'jacket',
-          x: geo.jacket.cx + 0.1 * (geo.jacket.r - geo.jacket.l),
+          // (worn open, the middle is the lining: the point moves out onto the right front)
+          x: geo.jacket.cx + (isOpen ? 0.33 : 0.1) * (geo.jacket.r - geo.jacket.l),
           y: geo.jacket.t + 0.56 * (geo.jacket.b - geo.jacket.t),
           title: label('style'),
           body: `${label('buttons')} · ${config.buttonFinish === 'match' ? 'matching buttons' : `${label('buttonFinish').toLowerCase()} buttons`}`,
@@ -397,6 +403,16 @@ export default function Garment({ config, onChange, onClose }) {
               {sd === 'front' ? 'Front' : 'Back'}
             </button>
           ))}
+          <button
+            type="button"
+            className={`salon-open ${isOpen ? 'on' : ''}`}
+            aria-pressed={isOpen}
+            disabled={!openOk || back}
+            title={!openOk ? 'No open view of the shawl lapel yet' : back ? 'From the front' : isOpen ? 'Button the jacket' : 'Wear the jacket open'}
+            onClick={() => { setWorn(!isOpen); setOpen(null); }}
+          >
+            Open
+          </button>
         </div>
         <div ref={rack} className={`rack ${ready && scale ? 'ready' : ''}`}>
           {pieces.map((id, n) => {

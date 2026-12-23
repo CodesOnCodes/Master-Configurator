@@ -6,6 +6,7 @@ beside the pictures:
   src/assets/suits/buttons.json        on the model, front: the jacket's front buttons
   src/assets/open/buttons.json         on the model, the jacket worn open: its front buttons
   src/assets/ghost/buttons.json        the garment, front: the jacket's front buttons
+  src/assets/ghost/open/buttons.json   the garment worn open: the double-breasted fronts' buttons
   src/assets/ghost/back/buttons.json   the garment from behind: the 4 buttons on each sleeve, the back pockets'
 Each file: { "<picture key>": [[x, y, r], ...] } in the picture's own pixels.
 
@@ -307,6 +308,68 @@ def open_set():
     return found
 
 
+def ghost_open():
+    """The garment's front worn open (src/assets/ghost/open/, tools/process_ghost_open.py): as open_set, the most
+    button-like spots on the jacket's cloth (not the lining, not near the outline), both fronts, between the
+    lapels' points and the pockets. Single-breasted: none listed (seen edge-on at the front's edge)."""
+    folder = ASSETS / "ghost" / "open"
+    split = json.loads((ASSETS / "ghost_report.json").read_text())["split"]
+    found = {}
+    for p in sorted(folder.glob("*_*_*_*.webp")):
+        key = p.stem
+        style, n = key.split("_")[0], int(key.split("_")[1])
+        if style == "single":
+            found[key] = []
+            continue
+        _, lum = picture(p)
+        m = np.asarray(Image.open(folder / f"{key}.mask.png"))
+        h, w = lum.shape
+        yy, xx = np.mgrid[0:h, 0:w]
+        cloth = (m[..., 0] > 127) & (xx < split)
+        holes = ndi.binary_fill_holes(cloth) & ~cloth & (m[..., 1] < 64)
+        lab, k = ndi.label(holes)
+        if k:
+            sizes = ndi.sum(holes, lab, range(1, k + 1))
+            cloth |= np.isin(lab, [i + 1 for i, sz in enumerate(sizes) if sz <= 600])
+        lining = m[..., 1] > 64
+        cx = float(np.median(np.nonzero(lining)[1])) if lining.any() else split / 2
+        region = ndi.binary_erosion(cloth, structure=disk(20) > 0) & (yy > 0.33 * h) & (yy < 0.66 * h)
+        region &= (np.abs(xx - cx) < 175) & ~ndi.binary_dilation(lining, iterations=10)  # (beyond: the sleeve seam's shadow)
+        # the buttons come in rows, one each side of the opening at one height: the strongest pairs
+        # (and mirror each other about the opening's centre, within 15 px)
+        sc = score_map(lum, 7)
+        cand = peaks(sc, region, n + 6, 28)
+        left = [q for q in cand if q[0] < cx]
+        right = [q for q in cand if q[0] >= cx]
+        pool = [(a[2] + b[2], a, b) for a in left for b in right
+                if abs(a[1] - b[1]) < 14 and abs((a[0] + b[0]) / 2 - cx) < 15]
+        # a button seen on one side only: its other one searched for at the mirror place
+        for q in cand:
+            mx, my, v = best_near(sc, int(round(2 * cx - q[0])), q[1], 12, 12, 12)
+            if v > 10:
+                pool.append((q[2] + v, q, (mx, my, v)) if q[0] < cx else (q[2] + v, (mx, my, v), q))
+        # the rows: the best score, less a penalty for uneven spacing (a flap's corners made a false middle row)
+        best, chosen = -1e9, []
+        for combo in itertools.combinations(pool, n // 2):
+            ys = sorted((p_[1][1] + p_[2][1]) / 2 for p_ in combo)
+            if any(g < 40 for g in np.diff(ys)):
+                continue
+            # (every row the same width: the fronts' edges and the flaps' corners lie further out)
+            half = [(p_[2][0] - p_[1][0]) / 2 for p_ in combo]
+            if max(half) - min(half) > 26:  # (the fronts lean a little; uneven rows are left to the spacing penalty)
+                continue
+            pen = 4 * float(np.std(np.diff(ys))) if len(ys) > 2 else 0.0
+            sc_ = sum(p_[0] for p_ in combo) - pen
+            if sc_ > best:
+                best, chosen = sc_, [(p_[1], p_[2]) for p_ in combo]
+        out = []
+        for x, y, v in sorted([q for pr in chosen for q in pr], key=lambda q: (q[1], q[0])):
+            r, _ = radius(lum, y, x, 6, 12)
+            out.append([x, y, round(r, 1)])
+        found[key] = out
+    return found
+
+
 def sheet(folder, found, out, box):
     tiles = []
     for key, bs in found.items():
@@ -330,7 +393,7 @@ def sheet(folder, found, out, box):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sheet", default="", help="folder for contact sheets to check by eye")
-    ap.add_argument("--only", default="", help="comma-separated sets: suits,open,ghost,ghost_back,views,ghost_vest")
+    ap.add_argument("--only", default="", help="comma-separated sets: suits,open,ghost,ghost_open,ghost_back,views,ghost_vest")
     args = ap.parse_args()
     sets = {
         "suits": (ASSETS / "suits", suits, lambda k, b: (410, 420, 620, 680)),
@@ -343,6 +406,8 @@ def main():
                          lambda k, b: (330, 380, 700, 820))
     if (ASSETS / "open").exists():
         sets["open"] = (ASSETS / "open", open_set, lambda k, b: (360, 380, 680, 760))
+    if (ASSETS / "ghost" / "open").exists():
+        sets["ghost_open"] = (ASSETS / "ghost" / "open", ghost_open, lambda k, b: (300, 250, 800, 650))
     if (ASSETS / "ghost" / "vest").exists():
         sets["ghost_vest"] = (ASSETS / "ghost" / "vest", lambda: vests(ASSETS / "ghost" / "vest", "front__", 6, 5, 11),
                               lambda k, b: (500, 150, 1100, 750))
@@ -353,7 +418,7 @@ def main():
         for k, bs in found.items():  # every circle re-centred on its button's own outline
             _, lum = picture(folder / f"{k}.webp")
             found[k] = [refine(lum, x, y, r) for x, y, r in bs]
-        if name in ("suits", "ghost"):
+        if name in ("suits", "ghost", "ghost_open"):
             # every jacket's front buttons are about one size, and the pictures are lined up: the set's median
             # size (within -1.5 / +0.5 px), then each centre searched again with it (a fit alone can settle inside
             # a button's lit rim)

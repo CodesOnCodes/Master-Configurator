@@ -140,6 +140,36 @@ builds the images with AI.
   (`scalePatch` in `recolor.js`) and keeps the patch's own weave inside the old flap at its own contrast (raising
   it made blotches on the squeezed patch).
 
+## The garment worn open (garment view)
+- 30 product shots of the jacket worn open (same keys as the on-model open set; no shawl), from the owner's
+  `jacket_open__<key>.png`, made by `tools/process_ghost_open.py` (`npm run ghost-open -- "<folder>"`, `--only`) into
+  `src/assets/ghost/open/<key>` (webp + mask, the ghost set's canvas and channels: R cloth, G lining, B outline;
+  `report.json`). Aligned as `process_ghost.py` does, then a scale and shift search for the trousers' best silhouette
+  match with the buttoned product shot of the same key (0.96-0.97, as the buttoned set's own range). Then
+  `npm run buttons -- --only ghost_open`, `npm run pockets -- --open-only`.
+- Lining: `process_ghost.masks` with `centre_frac` 0.3 (the buttoned set keeps 0.2; 0.38 took the fronts' shadowed
+  sides in rectangles), then `close_lining`: gaps up to 160 rows between lining above and below (the satin's lit
+  folds at the hem, the lit satin round an inside pocket; its welt evened out first) darker than 0.36 are lining,
+  each row runs on sideways through satin darker than 0.26, at most 40 px (lighter or further ran into the facings
+  in streaks); beside the inside pocket (right front, 25-48% of the height) the right end runs on through satin up
+  to 0.31, at most 30 px (bars of cloth showed beside the welt); and lining as light as the facing (0.40 up), joined
+  to the cloth, in the top 28% is cloth (blocks at the neck).
+  Known: on a few pictures the lining takes the facing's shadowed turn, a strip a few px wide (trimming it back
+  to the crease, peeling light pixels off the edges and smoothing the edges over rows were tried and dropped:
+  each left steps or blocks along the opening). Here the inside of the open fronts IS painted in the chosen
+  lining colour (the inside pocket's welt and label with it).
+- Buttons: the double-breasted fronts' (`ghost_open` in `find_buttons.py`: dark discs on the fronts within 175 px of
+  the opening's centre, taken as rows of mirrored pairs with even spacing, a button seen on one side only looked
+  for at the mirror place); single-breasted ones are seen edge-on and stay as photographed.
+- Pockets: the fronts swing out, so the flaps show foreshortened at their outer edges (about 40 x 54 px against
+  the buttoned product shot's 70 x 63) or not at all. `process_pockets.py` (`ghost_open_targets`) finds each flap
+  by matching `single_1_notch_slim`'s, measured by eye (`GHOST_OPEN_REF_FLAPS`), with a scale search, as the
+  on-model open set; flaps half round the edge are measured by eye (`GHOST_OPEN_BY_EYE`), and a side with no flap
+  (`single_1_notch_wide`'s fronts curl round both) is stored as null: the page leaves it as photographed.
+- Page: an "Open" pill beside Front / Back in the garment view (`Garment.jsx`, a viewing choice), from the front;
+  disabled for the shawl lapel and from behind; the buttons' detail point moves out onto the right front. The trousers half, the side adjusters and the waistcoat work as
+  with the buttoned jacket.
+
 ## Shirt colour and backdrop (in the browser, `src/recolor.js`)
 - `shirt` option (`SHIRTS` in `src/config.js`, free (confirmed by the owner), Shirt & tie step, in the order spec). `shirtMap` finds the
   shirt in any on-model picture: light neutral pixels that are not cloth or tie, between 11% and 64% of the
@@ -343,7 +373,8 @@ builds the images with AI.
 - `npm install`, then `npm run dev` (http://localhost:5173)
 - `npm run pockets -- "<folder>"`: the pocket patches (see Pockets); run it again after the jacket, view or ghost
   pictures change.
-- `npm run open -- "<folder>"`: the jacket worn open (see The jacket worn open).
+- `npm run open -- "<folder>"`: the jacket worn open (see The jacket worn open); `npm run ghost-open -- "<folder>"`
+  its product shots (see The garment worn open).
 - `tools/ad/genz/make.sh`: the Gen Z advert (`genz.mp4`, 1080x1920, about 54 s, not committed): suit states rendered as
   cut-outs by the app's own painter (`stills.cjs`), clips of the turn, tailoring, garment and phone (`clips.cjs`), cut on a
   140 BPM grid (`plan.py`) with kinetic type and flash / glitch cuts (`edit.py`) to a synthesised phonk beat (`music.py`).
@@ -418,7 +449,8 @@ centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trou
 owner). The faint dark-red tie hairline at the back of the collar now takes the shirt colour (see Shirt colour).
 Side adjusters (waistband option): done, from the owner's 4 images (see Side adjusters); free (confirmed by the owner).
 Pocket styles for the jacket and the waistcoat: done (see Pockets).
-The jacket worn open: done, from the owner's 30 images (see The jacket worn open). Not yet: open shawl jackets,
+The jacket worn open: done, from the owner's 30 images (see The jacket worn open), and its 30 product shots in
+the garment view (see The garment worn open). Not yet: open shawl jackets,
 the chosen lining colour inside the open fronts.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - inside/lining view (beyond the lining that shows at the front), shirt collars.

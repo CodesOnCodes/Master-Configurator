@@ -203,7 +203,7 @@ export default function App({ onAddToCart }) {
                   <OptionGroup optKey={k} config={config} onChange={set} />
                   {k === 'lining' && (
                     <button type="button" className="garment-link" onClick={() => setShowGarment(true)}>
-                      The lining shows in the garment view <span aria-hidden="true">→</span>
+                      The lining shows with the jacket worn open, and in the garment view <span aria-hidden="true">→</span>
                     </button>
                   )}
                 </div>

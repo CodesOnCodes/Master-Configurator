@@ -154,8 +154,9 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
       const next = painted.current ? 1 - prev : prev;
       const el = canvases[next].current;
       if (!el) return;
-      // (from behind, the waistcoat's G is its satin back, in the lining's colour)
-      paint(el, data, fabric, pic.lining ? lining : tie, trousers, who, who && fitFor(pic.fitKey), shirt, button, vestC);
+      // (from behind, the waistcoat's G is its satin back, in the lining's colour; the jacket worn open shows its
+      // lining inside the fronts)
+      paint(el, data, fabric, pic.lining ? lining : tie, trousers, who, who && fitFor(pic.fitKey), shirt, button, vestC, lining);
       painted.current = true;
       frontRef.current = next;
       tailorRef.current = false;
@@ -176,7 +177,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     return () => {
       alive = false;
     };
-  }, [pic.key, fabric, trousers, vestC, tie, shirt, button, person, pic.lining ? lining.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pic.key, fabric, trousers, vestC, tie, shirt, button, person, pic.lining || pic.fitKey?.startsWith('open/') ? lining.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
    * Background preparation: a picture takes a few tenths of a second to prepare the first time (longer on a

@@ -115,9 +115,21 @@ builds the images with AI.
 - Masks: the belt in the opening is not cloth (its loops are; its width stops where the shirt above or the lit
   trousers below stop, as the fronts' dark lining beside it is as dark as its ends); the shirt's grey shading
   above it is not cloth. The inside of each front (the photo's dark satin lining) IS cloth: painted in the
-  jacket's colour with the photo's shading, a tonal lining. A lining mask was tried and dropped: its edge against
-  the trousers' shadow cannot be found reliably, and a strip of the wrong colour shows far more. The on-model
-  open view therefore does not show the chosen lining colour (the garment view does).
+  jacket's colour with the photo's shading. Over it lies the LINING (owner's request): `<key>.lining.png`
+  (greyscale, 255 = the satin; new files beside the picture, mask and parts, which are unchanged), made by
+  `tools/open_lining.py` (`npm run open-lining`, `--only`, `--sheet <dir>` for overlays to check by eye). Found
+  automatically it was not reliable (the satin's lit folds, the crevice beside it and the parts seam look alike),
+  so each strip is traced by eye (`OPEN_LINING`: rows (y, x_left, x_right) per front), then snapped to the
+  picture, carried on up and down along its own slope while it stays satin (above, fading in over 24 rows, as
+  the satin narrows into the shadow under the lapel; below, while the front is beside it), grown outward through
+  the shadowed satin beside the front's edge (row extents evened out), and into the crevice the parts file gave
+  the jacket. The medium-grey band along the front's edge is the facing (cloth), not lining. Fronts showing only
+  shadow are left out (double_4_notch_slim, double_4_peak_slim, double_4_peak_wide, single_1_notch_slim,
+  single_3_notch_slim, the left fronts of double_4_notch_standard and single_1_notch_wide). In the browser
+  (`raw` in `recolor.js`) lining pixels are the jacket's, whatever the parts file says (its seam cut into the
+  right fronts' lining in steps, and the trousers' cloth showed there), and `paint` lays the chosen lining over
+  the cloth there (flat, as the garment view's, shaded against the lining's own average: `liningShade`;
+  Midnight in its chip colour). Known: above the belt the satin is not traced to its top (it fades out).
 - Parts (`split_open`): `split_parts`' watershed runs down one side of an open jacket, so its seeds come from the
   buttoned picture's own jacket (away from the opening) and the lit trousers under the belt; every big piece of
   jacket is kept (two fronts).
@@ -373,7 +385,7 @@ builds the images with AI.
 - `npm install`, then `npm run dev` (http://localhost:5173)
 - `npm run pockets -- "<folder>"`: the pocket patches (see Pockets); run it again after the jacket, view or ghost
   pictures change.
-- `npm run open -- "<folder>"`: the jacket worn open (see The jacket worn open); `npm run ghost-open -- "<folder>"`
+- `npm run open -- "<folder>"`: the jacket worn open (see The jacket worn open; then `npm run open-lining` for its lining); `npm run ghost-open -- "<folder>"`
   its product shots (see The garment worn open).
 - `tools/ad/genz/make.sh`: the Gen Z advert (`genz.mp4`, 1080x1920, about 54 s, not committed): suit states rendered as
   cut-outs by the app's own painter (`stills.cjs`), clips of the turn, tailoring, garment and phone (`clips.cjs`), cut on a
@@ -449,9 +461,9 @@ centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trou
 owner). The faint dark-red tie hairline at the back of the collar now takes the shirt colour (see Shirt colour).
 Side adjusters (waistband option): done, from the owner's 4 images (see Side adjusters); free (confirmed by the owner).
 Pocket styles for the jacket and the waistcoat: done (see Pockets).
-The jacket worn open: done, from the owner's 30 images (see The jacket worn open), and its 30 product shots in
-the garment view (see The garment worn open). Not yet: open shawl jackets,
-the chosen lining colour inside the open fronts.
+The jacket worn open: done, from the owner's 30 images (see The jacket worn open), with the chosen lining inside
+its fronts (traced by hand), and its 30 product shots in the garment view (see The garment worn open). Not yet:
+open shawl jackets.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - inside/lining view (beyond the lining that shows at the front), shirt collars.
 - Later: order backend or admin sheet for the tailor, payments (Paystack/Flutterwave/Stripe), WhatsApp order option, hosting (Vercel),

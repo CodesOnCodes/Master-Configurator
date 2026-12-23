@@ -582,7 +582,8 @@ function raw(set, key, pk = null) {
     urlFor(set, key, 'parts.png') ? loadImg(urlFor(set, key, 'parts.png')) : null,
     pocket ? loadImg(pocket.url) : null,
     pocket?.plain ? loadImg(pocket.plain) : null,
-  ]).then(([a, b, c, pkImg, pkPlain]) => {
+    set === 'open' && urlFor(set, key, 'lining.png') ? loadImg(urlFor(set, key, 'lining.png')) : null,
+  ]).then(([a, b, c, pkImg, pkPlain, ln]) => {
     const ghost = set.startsWith('ghost');
     const img = pixels(a);
     const restored = set === 'suits' ? closeSeeThrough(img) : null;
@@ -600,6 +601,15 @@ function raw(set, key, pk = null) {
       for (let y = 0; y < h; y++) parts.fill(255, y * w + x0, y * w + w);
     }
     if (key.startsWith('front_vest__') && c) fitVestHem(img, mask, parts);
+    // the jacket worn open: the satin inside its fronts (`<key>.lining.png`, traced by hand; tools/open_lining.py)
+    // is the jacket's, whatever the parts file says (its seam cut into the right fronts' lining in steps, and the
+    // trousers' cloth showed there), and is painted in the lining's colour
+    let lining = null;
+    if (ln) {
+      const d = pixels(ln).data, md = mask.data;
+      lining = new Uint8Array(w * h);
+      for (let p = 0; p < w * h; p++) if (d[p * 4] > 0 && md[p * 4] > 0) { lining[p] = d[p * 4]; parts[p] = 0; }
+    }
     if (key.startsWith('back_jacket__')) collarMarks(img, mask);
     if (!ghost) outlineToCloth(img, mask, parts, adjusters[key]?.buckles);
     if (ghost) ghostGaps(img, mask, set === 'ghost/vest');
@@ -613,7 +623,7 @@ function raw(set, key, pk = null) {
     const gLining = ghost || key === 'back_vest';
     // (in the waistcoat's own pictures (front, jacket off) the top garment, parts 0, is the waistcoat)
     const vestTop = key.startsWith('front_vest__');
-    return { w, h, img, mask, parts, restored, set, buttons: buttonsFor(set, key), gLining, armpits, vestTop };
+    return { w, h, img, mask, parts, restored, set, buttons: buttonsFor(set, key), gLining, armpits, vestTop, lining };
   });
 }
 
@@ -1077,10 +1087,35 @@ function outlineToCloth(img, mask, parts, keepOut = null) {
     if (clothAround(p % w, (p / w) | 0) >= 17) { m[i] = 255; parts[p] = parts[p - 1] || parts[p + 1] || parts[p - w]; }
   }
 }
-const finish = ({ w, h, img, mask, parts, restored, set, buttons = null, gLining = false, armpits = null, vestTop = false, vestMap = null }) => {
+const finish = ({ w, h, img, mask, parts, restored, set, buttons = null, gLining = false, armpits = null, vestTop = false, vestMap = null, lining = null }) => {
   const shade = shadeMap(img, mask);
-  return { w, h, img, mask, shade, parts, restored, set, buttons, gLining, armpits, vestTop, vestMap, soft: null };
+  const lshade = lining ? liningShade(img, lining) : null;
+  return { w, h, img, mask, shade, parts, restored, set, buttons, gLining, armpits, vestTop, vestMap, lining, lshade, soft: null };
 };
+
+/**
+ * The open jacket's satin lining: its shading against its own average brightness (as the garment view's lining,
+ * whose shade is against the lining's own), so a lining colour shows as itself on average, with the satin's folds.
+ */
+function liningShade(img, lining) {
+  const n = lining.length, d = img.data;
+  const lum = new Float32Array(n);
+  let s = 0, c = 0;
+  for (let p = 0, i = 0; p < n; p++, i += 4) {
+    if (!lining[p]) continue;
+    lum[p] = 0.2126 * TO_LIN[d[i]] + 0.7152 * TO_LIN[d[i + 1]] + 0.0722 * TO_LIN[d[i + 2]];
+    if (lining[p] > 200) { s += lum[p]; c++; }
+  }
+  const ref = s / (c || 1);
+  const out = new Float32Array(n);
+  for (let p = 0; p < n; p++) {
+    if (!lining[p]) continue;
+    let v = Math.pow(lum[p] / ref, DEPTH);
+    if (v > 1) v = 1 + (v - 1) * SHEEN;
+    out[p] = v < SHADOW_FLOOR ? SHADOW_FLOOR : v > MAX_SHADE ? MAX_SHADE : v;
+  }
+  return out;
+}
 
 /**
  * A heavily blurred copy of the shading (how the cloth folds, broadly), which shifts stripes and checks across
@@ -1353,7 +1388,7 @@ export function loadDressed(base, legsKey, beltBottom, vestKey = null, band = nu
           const shown = (V.buttons ?? []).filter(([x, y]) => took[Math.round(y) * w + Math.round(x)]);
           if (shown.length) buttons = [...(buttons ?? []), ...shown];
         }
-        return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set, buttons, gLining: J.gLining, armpits: J.armpits, vestTop: J.vestTop, vestMap });
+        return finish({ w, h, img, mask, parts, restored: J.restored, set: J.set, buttons, gLining: J.gLining, armpits: J.armpits, vestTop: J.vestTop, vestMap, lining: J.lining });
       }),
   );
 }
@@ -2006,7 +2041,7 @@ function paintButtons(o, data, finish, cloth, vestCloth = cloth) {
   }
 }
 
-export function paint(canvas, data, fabric, tie, trousers = fabric, person = null, fit = null, shirt = null, button = null, vest = fabric) {
+export function paint(canvas, data, fabric, tie, trousers = fabric, person = null, fit = null, shirt = null, button = null, vest = fabric, lining = null) {
   const { w, h, img, mask, shade, parts } = data;
   TIE_W = w;
   canvas.width = w;
@@ -2132,6 +2167,9 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
   const two = fabT !== fabJ;
   const tl = tie.color ? lin3(tie.color) : null;
   const silk = !data.gLining; // a tie (where G is a lining, the garment view and the waistcoat's back: flat)
+  // the open jacket's lining (flat, as the garment view's), over the jacket's cloth there
+  const LN = data.lining && lining && lining.color ? data.lining : null;
+  const ll = LN ? lin3(lining.color) : null, lsh = data.lshade, LC = [0, 0, 0];
   const cj = [0, 0, 0];
   const ct = [0, 0, 0];
   const curves = new Map();
@@ -2146,7 +2184,7 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
     const fJ = inVest && inVest[p] ? fabV : fabJ; // (the top garment here: jacket or waistcoat)
     const usesJ = q < 1 && fJ, usesT = q > 0 && fabT;
     // where cloth and tie/lining meet, a pixel can belong partly to each (R + G <= 255): blend both
-    const doF = fm > 0 && (usesJ || usesT);
+    const doF = fm > 0 && (usesJ || usesT || (LN && LN[p] > 0));
     const doT = tm > 0 && tl;
     if (!doF && !doT) continue;
     const s = shade[p];
@@ -2160,6 +2198,11 @@ export function paint(canvas, data, fabric, tie, trousers = fabric, person = nul
       if (q > 0) {
         if (fabT) { clothColor(fabT, p, x, y, soft, ct); lightUp(ct, s, kT); } else { ct[0] = o[i]; ct[1] = o[i + 1]; ct[2] = o[i + 2]; }
         for (let c = 0; c < 3; c++) cj[c] += (ct[c] - cj[c]) * q;
+      }
+      if (LN && LN[p] && parts[p] < 128) {
+        const a = LN[p] / 255;
+        tieColor(ll, lsh[p], p, false, LC);
+        for (let c = 0; c < 3; c++) cj[c] += (LC[c] - cj[c]) * a;
       }
       for (let c = 0; c < 3; c++) o[i + c] = o[i + c] * keep + cj[c] * wf;
       if (doT) { tieColor(tl, s, p, silk, TIE); for (let c = 0; c < 3; c++) o[i + c] += TIE[c] * wt; }

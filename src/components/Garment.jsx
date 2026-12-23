@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FABRICS, LININGS, OPTIONS, findValue, formatPrice, priceBreakdown, trouserCloth, twoCloths, vestCloth } from '../config.js';
+import { FABRICS, LININGS, OPTIONS, SHOW_OPEN, findValue, formatPrice, priceBreakdown, trouserCloth, twoCloths, vestCloth } from '../config.js';
 import { paint, loadDressed, loadVariant } from '../recolor.js';
 import { GHOST_VARIANTS, resolveVariant } from '../variants.js';
 import layout from '../assets/ghost_report.json';
@@ -134,7 +134,7 @@ export default function Garment({ config, onChange, onClose }) {
   const [side, setSide] = useState('front'); // the garment seen from the front or from behind
   const back = side === 'back' && HAS_BACK(config);
   const [worn, setWorn] = useState(false); // the jacket worn open (from the front)
-  const openOk = OPENS.has(variant.key);
+  const openOk = SHOW_OPEN && OPENS.has(variant.key);
   const isOpen = worn && openOk && !back;
   const vest = HAS_VEST(config, back);
   const pieces = PIECES.filter((id) => id !== 'waistcoat' || vest);
@@ -403,7 +403,7 @@ export default function Garment({ config, onChange, onClose }) {
               {sd === 'front' ? 'Front' : 'Back'}
             </button>
           ))}
-          <button
+          {SHOW_OPEN && (<button
             type="button"
             className={`salon-open ${isOpen ? 'on' : ''}`}
             aria-pressed={isOpen}
@@ -412,7 +412,7 @@ export default function Garment({ config, onChange, onClose }) {
             onClick={() => { setWorn(!isOpen); setOpen(null); }}
           >
             Open
-          </button>
+          </button>)}
         </div>
         <div ref={rack} className={`rack ${ready && scale ? 'ready' : ''}`}>
           {pieces.map((id, n) => {

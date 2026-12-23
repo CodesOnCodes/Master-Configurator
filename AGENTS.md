@@ -463,7 +463,10 @@ Side adjusters (waistband option): done, from the owner's 4 images (see Side adj
 Pocket styles for the jacket and the waistcoat: done (see Pockets).
 The jacket worn open: done, from the owner's 30 images (see The jacket worn open), with the chosen lining inside
 its fronts (traced by hand), and its 30 product shots in the garment view (see The garment worn open). Not yet:
-open shawl jackets.
+open shawl jackets. HIDDEN FOR NOW (owner's request): `SHOW_OPEN = false` in `src/config.js` hides both Open buttons
+(on the model and in the garment view) until the owner sends green copies of the open pictures' linings
+(`model_front_open__<key>__lining.png`, made with ChatGPT: the lining painted flat #00FF00; to be aligned to the
+original by silhouette and turned into `<key>.lining.png` in place of the traced ones). Set it to true to show them.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - inside/lining view (beyond the lining that shows at the front), shirt collars.
 - Later: order backend or admin sheet for the tailor, payments (Paystack/Flutterwave/Stripe), WhatsApp order option, hosting (Vercel),

@@ -94,6 +94,10 @@ export const SHIRTS = [
 
 // Inside lining of the jacket. Drawn in the garment (ghost mannequin) view, where the lining shows.
 // color: null keeps the lining as photographed (near-black). Prices are 0 until the owner sets them.
+// The jacket worn open (on the model and in the garment view): hidden until the owner sends green copies of
+// the open pictures' linings (owner's request). Set to true to show the Open buttons again.
+export const SHOW_OPEN = false;
+
 export const LININGS = [
   v('black', 'Midnight', { color: null, chip: '#17171a' }),
   v('burgundy', 'Burgundy', { color: '#6e1f2f' }),

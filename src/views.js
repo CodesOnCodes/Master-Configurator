@@ -6,6 +6,7 @@
 // back_vest) shows with the jacket off, and from the front in the jacket's opening; from behind the jacket hides it.
 // The jacket worn open (src/assets/open/, same keys as the jackets; tools/process_open.py) is a viewing choice,
 // from the front with the jacket on; there is no open picture of the shawl lapel.
+import { SHOW_OPEN } from './config.js';
 import { hasPicture, loadDressed, loadVariant, pocketId } from './recolor.js';
 
 const reports = import.meta.glob('./assets/views/report.json', { eager: true, import: 'default' });
@@ -40,7 +41,7 @@ const bandFor = (c, side) => {
 export const HAS_BACK = hasPicture('views', 'back_jacket__none');
 export const HAS_NO_JACKET = hasPicture('views', 'front_trousers__regular_none_no');
 /** Whether the jacket can be shown open (a picture of it worn open exists). */
-export const HAS_OPEN = hasPicture('open', 'single_2_notch_standard');
+export const HAS_OPEN = SHOW_OPEN && hasPicture('open', 'single_2_notch_standard');
 export const hasOpen = (variantKey) => hasPicture('open', variantKey);
 
 /** The waistcoat is drawn when it is ordered and its picture exists (tools/process_vests.py). */

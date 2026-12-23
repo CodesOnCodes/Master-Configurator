@@ -3,7 +3,7 @@ import OptionGroup from './components/OptionGroup.jsx';
 import Garment from './components/Garment.jsx';
 import Preview from './components/Preview.jsx';
 import Summary from './components/Summary.jsx';
-import { STEPS, defaultConfig, formatPrice, normalize, optionShown, priceBreakdown } from './config.js';
+import { SHOW_OPEN, STEPS, defaultConfig, formatPrice, normalize, optionShown, priceBreakdown } from './config.js';
 import { hasPerson } from './people.js';
 import crestUrl from './assets/brand/crest.webp';
 
@@ -203,7 +203,7 @@ export default function App({ onAddToCart }) {
                   <OptionGroup optKey={k} config={config} onChange={set} />
                   {k === 'lining' && (
                     <button type="button" className="garment-link" onClick={() => setShowGarment(true)}>
-                      The lining shows with the jacket worn open, and in the garment view <span aria-hidden="true">→</span>
+                      {SHOW_OPEN ? 'The lining shows with the jacket worn open, and in the garment view' : 'The lining shows in the garment view'} <span aria-hidden="true">→</span>
                     </button>
                   )}
                 </div>

@@ -105,6 +105,41 @@ builds the images with AI.
   shoulder and the backdrop behind the ankle are never cloth. The 30 jacket masks were fixed in place with
   `python3 -I tools/trim_hems.py` (R channel only, parts set to trousers below 80% of the height).
 
+## The jacket worn open
+- 30 pictures of the jackets worn unbuttoned (single 1/2/3, double 4/6 x notch / peak x slim / standard / wide; no
+  shawl), from the owner's `model_front_open__<key>.png`, made by `tools/process_open.py` (`npm run open --
+  "<folder>"`, `--only`) into `src/assets/open/<key>` (webp + mask + parts, same channels and keys as the jackets,
+  lined up with the master: head-top to shoe, then the scale and shift whose silhouette best matches the buttoned
+  picture of the same key, the front left out; `report.json`). Then `npm run buttons -- --only open`,
+  `npm run pockets -- --open-only`, `npm run people -- --fit-only` (fits stored as `open/<key>`).
+- Masks: the belt in the opening is not cloth (its loops are; its width stops where the shirt above or the lit
+  trousers below stop, as the fronts' dark lining beside it is as dark as its ends); the shirt's grey shading
+  above it is not cloth. The inside of each front (the photo's dark satin lining) IS cloth: painted in the
+  jacket's colour with the photo's shading, a tonal lining. A lining mask was tried and dropped: its edge against
+  the trousers' shadow cannot be found reliably, and a strip of the wrong colour shows far more. The on-model
+  open view therefore does not show the chosen lining colour (the garment view does).
+- Parts (`split_open`): `split_parts`' watershed runs down one side of an open jacket, so its seeds come from the
+  buttoned picture's own jacket (away from the opening) and the lit trousers under the belt; every big piece of
+  jacket is kept (two fronts).
+- Buttons: the double-breasted fronts' buttons are found and painted in their finish; the single-breasted ones sit
+  edge-on on the left front's edge (3-5 px) and stay as photographed.
+- Page: an "Open" toggle beside Jacket (`Preview.jsx`; a viewing choice, not part of the order), from the front with
+  the jacket on; disabled for the shawl lapel. `pictureFor(..., open)` in `src/views.js` takes the `open` set.
+  The open pictures' trousers have a higher rise: their belt ends some 20-45 px above the no-jacket pictures'
+  (`belt_bottom` per picture and `_views_belt_bottom` in `open/report.json`). So other legs start below the open
+  picture's own belt (and the no-jacket picture's belt + 24); the side adjusters' band is moved up onto this belt
+  (`band.dy` in `loadDressed`; only its cloth, from the band's first cloth row down; the belt left beside the fronts
+  becomes trousers in shadow); under a waistcoat the belt's rows take the waistcoat picture's trousers. The opening
+  for the waistcoat runs between the two fronts only (`bigPieces`: jacket specks about the belt ended rows short, a
+  dark streak), each side smoothed over 7 rows, inward only (dark lining pixels outside it stay, shirt does not).
+- Pockets on the open jacket: the flaps show foreshortened (about 40 x 44 px against the master's 65 x 50) and sit
+  a little differently in each picture, so `process_pockets.py` (`open_targets`) finds each flap by matching the
+  flaps of `single_2_notch_standard`'s open picture, measured by eye (`OPEN_REF_FLAPS`), on brightness less its
+  broad light (backdrop and dark lining filled with cloth), and stores `[dx, dy, gain, score, kx, ky]`; three flaps
+  half behind the arm are measured by eye (`OPEN_BY_EYE`). The page scales the patch about the old pockets' centre
+  (`scalePatch` in `recolor.js`) and keeps the patch's own weave inside the old flap at its own contrast (raising
+  it made blotches on the squeezed patch).
+
 ## Shirt colour and backdrop (in the browser, `src/recolor.js`)
 - `shirt` option (`SHIRTS` in `src/config.js`, free (confirmed by the owner), Shirt & tie step, in the order spec). `shirtMap` finds the
   shirt in any on-model picture: light neutral pixels that are not cloth or tie, between 11% and 64% of the
@@ -308,6 +343,7 @@ builds the images with AI.
 - `npm install`, then `npm run dev` (http://localhost:5173)
 - `npm run pockets -- "<folder>"`: the pocket patches (see Pockets); run it again after the jacket, view or ghost
   pictures change.
+- `npm run open -- "<folder>"`: the jacket worn open (see The jacket worn open).
 - `tools/ad/genz/make.sh`: the Gen Z advert (`genz.mp4`, 1080x1920, about 54 s, not committed): suit states rendered as
   cut-outs by the app's own painter (`stills.cjs`), clips of the turn, tailoring, garment and phone (`clips.cjs`), cut on a
   140 BPM grid (`plan.py`) with kinetic type and flash / glitch cuts (`edit.py`) to a synthesised phonk beat (`music.py`).
@@ -382,6 +418,8 @@ centre / side, default side; Jacket step) and `backPockets` (jetted / flap; Trou
 owner). The faint dark-red tie hairline at the back of the collar now takes the shirt colour (see Shirt colour).
 Side adjusters (waistband option): done, from the owner's 4 images (see Side adjusters); free (confirmed by the owner).
 Pocket styles for the jacket and the waistcoat: done (see Pockets).
+The jacket worn open: done, from the owner's 30 images (see The jacket worn open). Not yet: open shawl jackets,
+the chosen lining colour inside the open fronts.
 Not built yet (prompts are ready in `docs/prompts/`, shot list in `docs/full_suit_shotlist.csv`):
 - inside/lining view (beyond the lining that shows at the front), shirt collars.
 - Later: order backend or admin sheet for the tailor, payments (Paystack/Flutterwave/Stripe), WhatsApp order option, hosting (Vercel),

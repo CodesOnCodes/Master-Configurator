@@ -18,7 +18,8 @@
     "back-people": "python3 -I tools/process_back_people.py",
     "vests": "python3 -I tools/process_vests.py",
     "adjusters": "python3 -I tools/process_adjusters.py",
-    "pockets": "python3 -I tools/process_pockets.py"
+    "pockets": "python3 -I tools/process_pockets.py",
+    "open": "python3 -I tools/process_open.py"
   },
   "dependencies": {
     "react": "^18.3.1",

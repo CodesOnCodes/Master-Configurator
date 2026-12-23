@@ -20,11 +20,12 @@ import ghostLayout from './assets/ghost_report.json';
 import adjusters from './assets/views/adjusters.json';
 
 // Two picture sets with the same keys: 'suits' (on the model) and 'ghost' (the garment on its own); 'ghost/back' is
-// the garment from behind (jacket__<vent>, trousers__<fit>_<cuffs>_<backPockets>); 'views' the model's other sides.
-const urls = import.meta.glob(['./assets/suits/*', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/views/*.webp', './assets/views/*.png', './assets/ghost/vest/*.webp', './assets/ghost/vest/*.png', './assets/ghost/adjusters/*.webp', './assets/ghost/adjusters/*.png', './assets/pockets/*.webp', './assets/pockets/*.plain.png'], { eager: true, query: '?url', import: 'default' });
+// the garment from behind (jacket__<vent>, trousers__<fit>_<cuffs>_<backPockets>); 'views' the model's other sides;
+// 'open' the jackets worn open (same keys as 'suits', tools/process_open.py).
+const urls = import.meta.glob(['./assets/suits/*', './assets/open/*.webp', './assets/open/*.png', './assets/ghost/*', './assets/ghost/back/*.webp', './assets/ghost/back/*.png', './assets/views/*.webp', './assets/views/*.png', './assets/ghost/vest/*.webp', './assets/ghost/vest/*.png', './assets/ghost/adjusters/*.webp', './assets/ghost/adjusters/*.png', './assets/pockets/*.webp', './assets/pockets/*.plain.png'], { eager: true, query: '?url', import: 'default' });
 const urlFor = (set, key, ext) => urls[`./assets/${set}/${key}.${ext}`];
 // where the buttons are in each picture: [[x, y, r], ...] per key (tools/find_buttons.py)
-const buttonFiles = import.meta.glob(['./assets/suits/buttons.json', './assets/ghost/buttons.json', './assets/ghost/back/buttons.json', './assets/views/buttons.json', './assets/ghost/vest/buttons.json'], { eager: true, import: 'default' });
+const buttonFiles = import.meta.glob(['./assets/suits/buttons.json', './assets/open/buttons.json', './assets/ghost/buttons.json', './assets/ghost/back/buttons.json', './assets/views/buttons.json', './assets/ghost/vest/buttons.json'], { eager: true, import: 'default' });
 // pocket styles (tools/process_pockets.py): soft-edged patches, and where each picture's own pockets are
 const pocketFiles = import.meta.glob('./assets/pockets/pockets.json', { eager: true, import: 'default' });
 const POCKETS = Object.values(pocketFiles)[0] ?? null;
@@ -286,7 +287,7 @@ function backdropToShadow(img, mask) {
 /** The pocket patch a picture takes for the chosen pockets (`pk`: { jacket, vest } styles), or null. */
 function pocketFor(set, key, pk) {
   if (!pk || !POCKETS) return null;
-  const family = set === 'suits' ? 'jacket'
+  const family = set === 'suits' || set === 'open' ? 'jacket'
     : set === 'ghost' ? 'ghost_jacket'
     : set === 'views' && key.startsWith('front_vest__') ? 'vest'
     : set === 'ghost/vest' && key.startsWith('front__') ? 'ghost_vest' : null;
@@ -325,19 +326,70 @@ function blurGrid(v, w, h, sigma) {
  * garment's cloth; the old pockets' few pixels the cloth mask left out (their deepest shadow) become cloth.
  */
 const POCKET_GRID = 4;
+// The patch (and its plain map) on one side, scaled by (kx, ky) about (cx, cy), in the patch's own box: the jacket
+// worn open, whose fronts swing out and show their flaps foreshortened (src/assets/open/).
+function scalePatch(src, box, side, kx, ky, cx, cy) {
+  const out = new Uint8ClampedArray(src.length);
+  for (let py = 0; py < box.h; py++) for (let px = 0; px < box.w; px++) {
+    const x = box.x + px;
+    if ((x < box.split) !== (side === 0)) continue;
+    const sx = cx + (x + 0.5 - cx) / kx - 0.5 - box.x, sy = cy + (box.y + py + 0.5 - cy) / ky - 0.5 - box.y;
+    const x0 = Math.floor(sx), y0 = Math.floor(sy), tx = sx - x0, ty = sy - y0;
+    if (x0 < 0 || y0 < 0 || x0 + 1 >= box.w || y0 + 1 >= box.h) continue;
+    // (only from this side's own half of the patch)
+    if ((box.x + x0 < box.split) !== (side === 0) || (box.x + x0 + 1 < box.split) !== (side === 0)) continue;
+    const a = (y0 * box.w + x0) * 4, b = a + 4, c = a + box.w * 4, d = c + 4, o = (py * box.w + px) * 4;
+    for (let k = 0; k < 4; k++) {
+      out[o + k] = (src[a + k] * (1 - tx) + src[b + k] * tx) * (1 - ty) + (src[c + k] * (1 - tx) + src[d + k] * tx) * ty;
+    }
+  }
+  return out;
+}
+
+/** The pieces of a 0/1 map (4-connected) of at least `min` pixels. */
+function bigPieces(m, w, h, min) {
+  const n = w * h, out = new Uint8Array(n), seen = new Uint8Array(n), stack = new Int32Array(n);
+  for (let s = 0; s < n; s++) {
+    if (!m[s] || seen[s]) continue;
+    let top = 0, k = 0;
+    const piece = [];
+    stack[top++] = s; seen[s] = 1;
+    while (top) {
+      const p = stack[--top];
+      piece.push(p); k++;
+      const x = p % w;
+      if (x > 0 && m[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack[top++] = p - 1; }
+      if (x < w - 1 && m[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack[top++] = p + 1; }
+      if (p >= w && m[p - w] && !seen[p - w]) { seen[p - w] = 1; stack[top++] = p - w; }
+      if (p < n - w && m[p + w] && !seen[p + w]) { seen[p + w] = 1; stack[top++] = p + w; }
+    }
+    if (k >= min) for (const p of piece) out[p] = 1;
+  }
+  return out;
+}
+
 function applyPockets(img, mask, parts, patchImg, pocket, plainImg = null) {
   const w = img.width, h = img.height;
   const io = img.data, mo = mask.data;
-  const P = pixels(patchImg).data;
-  const plain = plainImg ? pixels(plainImg).data : null;
+  const P0 = pixels(patchImg).data;
+  const plain0 = plainImg ? pixels(plainImg).data : null;
   const lum0 = new Float32Array(w * h); // (this picture's own brightness, before the patch)
   for (let p = 0, i = 0; p < w * h; p++, i += 4) lum0[p] = 0.299 * io[i] + 0.587 * io[i + 1] + 0.114 * io[i + 2];
   const { box, at, old } = pocket;
   const cloth = (p) => mo[p * 4] > 127 && parts[p] < 128 && io[p * 4 + 3] > 200;
   for (let side = 0; side < 2; side++) {
-    const [dx, dy] = at[side];
+    // [dx, dy, gain, score] or, for a jacket worn open, [dx, dy, gain, score, kx, ky]: the patch scaled about
+    // this side's old flap centre, then moved by (dx, dy)
+    const [dx, dy, , , kx = 1, ky = 1] = at[side];
     const onSide = (x) => (x < box.split) === (side === 0);
-    const olds = old.filter(([x0, , x1]) => onSide((x0 + x1) / 2)).map(([x0, y0, x1, y1]) => [x0 + dx, y0 + dy, x1 + dx, y1 + dy]);
+    const mine = old.filter(([x0, , x1]) => onSide((x0 + x1) / 2));
+    const ocx = mine.length ? (mine[0][0] + mine[0][2]) / 2 : box.split, ocy = mine.length ? (mine[0][1] + mine[0][3]) / 2 : box.y + box.h / 2;
+    const scaled = kx !== 1 || ky !== 1;
+    const P = scaled ? scalePatch(P0, box, side, kx, ky, ocx, ocy) : P0;
+    const plain = plain0 && scaled ? scalePatch(plain0, box, side, kx, ky, ocx, ocy) : plain0;
+    const olds = mine.map(([x0, y0, x1, y1]) => [
+      Math.round(ocx + (x0 - ocx) * kx) + dx, Math.round(ocy + (y0 - ocy) * ky) + dy,
+      Math.round(ocx + (x1 - ocx) * kx) + dx, Math.round(ocy + (y1 - ocy) * ky) + dy]);
     // the old pockets' pixels under the patch are cloth (their darkest shadow is not in the cloth mask)
     for (const [x0, y0, x1, y1] of olds) {
       for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) {
@@ -423,7 +475,7 @@ function applyPockets(img, mask, parts, patchImg, pocket, plainImg = null) {
       if (inOld(x, y)) { const f = fineP(px, py); sP += f * f; nP++; }
       else if (tOk(x, y)) { const f = fineT(px, py); sT += f * f; nT++; }
     }
-    const gain = nT > 50 && nP > 50 ? Math.min(3, Math.max(1, Math.sqrt(sT / nT) / Math.max(0.5, Math.sqrt(sP / nP)))) : 1;
+    const gain = scaled ? 1 : nT > 50 && nP > 50 ? Math.min(3, Math.max(1, Math.sqrt(sT / nT) / Math.max(0.5, Math.sqrt(sP / nP)))) : 1;
     for (let py = 0; py < bh; py++) {
       const y = box.y + py + dy;
       for (let px = 0; px < bw; px++) {
@@ -1172,7 +1224,7 @@ export function loadDressed(base, legsKey, beltBottom, vestKey = null, band = nu
           // lower edge and blended into this picture over BAND_FADE rows below it; never on the top garment
           // (jacket or waistcoat) or within 2 px of it.
           const di = D.img.data, dm = D.mask.data;
-          const nearTop = grow(jacket, w, h, 2);
+          const nearTop = grow(base.set === 'open' ? bigPieces(jacket, w, h, 3000) : jacket, w, h, 2); // (open: the fronts, not specks)
           const [x0, x1] = band.x;
           // With the jacket on, the band shows only in the deep shadow of the opening below the buttons, which the
           // band picture (lit, no jacket) does not have: there the dark belt becomes trousers cloth in that shadow.
@@ -1184,19 +1236,34 @@ export function loadDressed(base, legsKey, beltBottom, vestKey = null, band = nu
               if (Math.max(io[i], io[i + 1], io[i + 2]) < 90) { mo[i] = 255; parts[p] = 255; }
             }
           }
+          // (`band.dy`: the band picture moved down by this many rows, onto a belt that sits elsewhere: the jacket
+          // worn open)
+          const dy = band.dy ?? 0;
           for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1) && !shade; x++) {
-            const yb = band.bottom ? band.bottom[x - x0] : band.y1;
-            for (let y = band.y0; y <= Math.min(h - 1, yb + BAND_FADE); y++) {
+            const yb = (band.bottom ? band.bottom[x - x0] : band.y1) + dy;
+            let reached = false; // (moved: this picture keeps its own shirt down to the band's cloth, its hem elsewhere)
+            for (let y = Math.max(0, band.y0 + dy); y <= Math.min(h - 1, yb + BAND_FADE); y++) {
               const p = y * w + x;
-              if (nearTop[p]) continue;
+              if (nearTop[p] || y - dy < 0 || y - dy >= h) continue;
               const t = y <= yb ? 1 : 1 - (y - yb) / (BAND_FADE + 1);
-              const i = p * 4;
-              if (t < 1 && di[i + 3] < io[i + 3]) continue; // (the fade never thins this picture's own edge: a light rim)
-              for (let c = 0; c < 4; c++) io[i + c] = Math.round(io[i + c] * (1 - t) + di[i + c] * t);
+              const i = p * 4, j = ((y - dy) * w + x) * 4;
+              if (dm[j] > 127) reached = true;
+              if (dy && !reached) continue;
+              if (t < 1 && di[j + 3] < io[i + 3]) continue; // (the fade never thins this picture's own edge: a light rim)
+              for (let c = 0; c < 4; c++) io[i + c] = Math.round(io[i + c] * (1 - t) + di[j + c] * t);
               if (t >= 0.5) {
-                for (let c = 0; c < 4; c++) mo[i + c] = dm[i + c];
-                parts[p] = dm[i] > 127 ? 255 : parts[p];
+                for (let c = 0; c < 4; c++) mo[i + c] = dm[j + c];
+                parts[p] = dm[j] > 127 ? 255 : parts[p];
               }
+            }
+          }
+          // (the jacket worn open: its own belt, left within 2 px of the fronts, becomes the trousers in shadow)
+          for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1) && dy; x++) {
+            const yb = (band.bottom ? band.bottom[x - x0] : band.y1) + dy;
+            for (let y = Math.max(0, band.y0 + dy); y <= Math.min(h - 1, yb); y++) {
+              const p = y * w + x, i = p * 4;
+              if (jacket[p] || mo[i] > 127 || mo[i + 1] > 127 || io[i + 3] < 128) continue;
+              if (Math.max(io[i], io[i + 1], io[i + 2]) < 90) { mo[i] = 255; parts[p] = 255; }
             }
           }
         }
@@ -1213,13 +1280,42 @@ export function loadDressed(base, legsKey, beltBottom, vestKey = null, band = nu
           const vestNear = grow(vest, w, h, 1);
           const took = new Uint8Array(n);
           const cx = w >> 1;
+          // (the jacket worn open: the opening runs between its two fronts; small jacket pieces inside it, specks
+          // the parts file left about the belt, would end a row's run short and let the belt show as a dark streak)
+          const fronts = base.set === 'open' ? bigPieces(jacket, w, h, 3000) : jacket;
+          const runA = new Int32Array(h).fill(-1), runB = new Int32Array(h).fill(-1);
+          let smoothA = null, smoothB = null;
           for (let y = 0; y < h; y++) {
             const r = y * w;
-            if (jacket[r + cx]) continue;
+            if (fronts[r + cx]) continue;
             let a = cx, b = cx;
-            while (a > 0 && !jacket[r + a - 1] && cx - a < 320) a--;
-            while (b < w - 1 && !jacket[r + b + 1] && b - cx < 320) b++;
-            if (a === 0 || b === w - 1 || !jacket[r + a - 1] || !jacket[r + b + 1]) continue; // not closed: below the jacket
+            while (a > 0 && !fronts[r + a - 1] && cx - a < 320) a--;
+            while (b < w - 1 && !fronts[r + b + 1] && b - cx < 320) b++;
+            if (a === 0 || b === w - 1 || !fronts[r + a - 1] || !fronts[r + b + 1]) continue; // not closed: below the jacket
+            runA[y] = a; runB[y] = b;
+          }
+          if (base.set === 'open') {
+            // (the open fronts' mask edge against the shirt is ragged by a pixel or two, row to row, and the waistcoat
+            // filled every tooth: each side of the opening is smoothed over 7 rows, only ever inward, and the dark
+            // pixels outside it, the photo's own lining edge, stay beside the waistcoat; light ones, shirt, do not)
+            const med = (arr, y) => {
+              const v = [];
+              for (let k = -3; k <= 3; k++) if (y + k >= 0 && y + k < h && arr[y + k] >= 0) v.push(arr[y + k]);
+              v.sort((p, q) => p - q);
+              return v[v.length >> 1];
+            };
+            const A2 = runA.slice(), B2 = runB.slice();
+            for (let y = 0; y < h; y++) {
+              if (runA[y] < 0) continue;
+              A2[y] = Math.max(runA[y], med(runA, y));
+              B2[y] = Math.min(runB[y], med(runB, y));
+            }
+            smoothA = A2; smoothB = B2;
+          }
+          for (let y = 0; y < h; y++) {
+            const r = y * w;
+            if (runA[y] < 0) continue;
+            let a = runA[y], b = runB[y];
             // the lapel's own edge: the jacket's mask stops 1-3 px short of it, unevenly; those grey lapel pixels
             // (and its dark edge line) are the jacket's, not the waistcoat's (they took its colour, a ragged edge)
             const lapel = (x) => {
@@ -1230,6 +1326,18 @@ export function loadDressed(base, legsKey, beltBottom, vestKey = null, band = nu
             for (let k = 0; k < 4 && b >= a && lapel(b); k++, b--) { const i = (r + b) * 4; mo[i] = 255; mo[i + 1] = 0; parts[r + b] = 0; jacket[r + b] = 1; }
             for (let x = a; x <= b; x++) {
               const p = r + x;
+              if (smoothA && (x < smoothA[y] || x > smoothB[y])) {
+                const i = p * 4;
+                if (Math.max(J.img.data[i], J.img.data[i + 1], J.img.data[i + 2]) < 110) continue;
+              }
+              // (the jacket worn open shows its belt, which the waistcoat covers: down to the belt's lower edge, the
+              // waistcoat picture's trousers are taken too, as trousers)
+              if (V.parts[p] > 127 && base.belt != null && y <= base.belt + 3 && vm[p * 4] > 127) {
+                const i = p * 4;
+                for (let c = 0; c < 4; c++) { io[i + c] = vi[i + c]; mo[i + c] = vm[i + c]; }
+                parts[p] = 255;
+                continue;
+              }
               if (!vestNear[p] || V.parts[p] > 127) continue;
               const i = p * 4;
               // its outline pixels only where darker than what is there (the shirt), never lighter

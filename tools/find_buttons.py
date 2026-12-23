@@ -4,6 +4,7 @@ The pictures and masks are not changed: the buttons stay part of the cloth mask 
 painted with the cloth, as before). This tool only writes where each button is, as circles, into a new file
 beside the pictures:
   src/assets/suits/buttons.json        on the model, front: the jacket's front buttons
+  src/assets/open/buttons.json         on the model, the jacket worn open: its front buttons
   src/assets/ghost/buttons.json        the garment, front: the jacket's front buttons
   src/assets/ghost/back/buttons.json   the garment from behind: the 4 buttons on each sleeve, the back pockets'
 Each file: { "<picture key>": [[x, y, r], ...] } in the picture's own pixels.
@@ -256,6 +257,56 @@ def vests(folder, prefix, r_score, rmin, rmax):
     return found
 
 
+def open_set():
+    """The jackets worn open (src/assets/open/, tools/process_open.py): the fronts have swung out, so the buttons
+    are not where the buttoned layout has them. Double-breasted: the most button-like spots well inside the
+    jacket (not the trousers, not the lapels' edges) between the lapels' points and the waist, both fronts.
+    Single-breasted: none listed (their buttons sit on the left front's edge, seen edge-on, 3-5 px wide; they
+    stay as photographed)."""
+    folder = ASSETS / "open"
+    found = {}
+    for p in sorted(folder.glob("*_*_*_*.webp")):
+        key = p.stem
+        style, n = key.split("_")[0], int(key.split("_")[1])
+        _, lum = picture(p)
+        m = np.asarray(Image.open(folder / f"{key}.mask.png"))
+        if style == "single":
+            found[key] = []
+            continue
+        # (the buttons themselves are not cloth: small holes in it; not the backdrop between arm and body)
+        cloth = (m[..., 0] > 127) & (np.asarray(Image.open(folder / f"{key}.parts.png")) < 128)
+        holes = ndi.binary_fill_holes(cloth) & ~cloth
+        lab, k = ndi.label(holes)
+        if k:
+            sizes = ndi.sum(holes, lab, range(1, k + 1))
+            cloth |= np.isin(lab, [i + 1 for i, sz in enumerate(sizes) if sz <= 600])
+        h, w = cloth.shape
+        tie = m[..., 1] > 127
+        cx = float(np.median(np.nonzero(tie)[1]))
+        yy, xx = np.mgrid[0:h, 0:w]
+        r_score = 7 if style == "double" else 4
+        region = ndi.binary_erosion(cloth, structure=disk(r_score + 7) > 0) & (yy > 0.27 * h) & (yy < 0.46 * h)
+        region &= np.abs(xx - cx) < 170
+        if style == "single":
+            region &= xx < cx
+        sc = score_map(lum, r_score)
+        cand = peaks(sc, region, n + 2, 4 * r_score)
+        if len(cand) > n:
+            def unevenness(sub):
+                ys = sorted(q[1] for q in sub)
+                if len(ys) < 3:
+                    return -sum(q[2] for q in sub)  # (one or two: the strongest)
+                gaps = np.diff(ys)
+                return float(np.std(gaps) / max(1.0, np.mean(gaps)))
+            cand = list(min(itertools.combinations(cand, n), key=unevenness)) if style == "single" else cand[:n]
+        out = []
+        for x, y, v in sorted(cand, key=lambda q: (q[1], q[0])):
+            r, _ = radius(lum, y, x, 3.5 if style == "single" else 6, 12)
+            out.append([x, y, round(r, 1)])
+        found[key] = out
+    return found
+
+
 def sheet(folder, found, out, box):
     tiles = []
     for key, bs in found.items():
@@ -279,7 +330,7 @@ def sheet(folder, found, out, box):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sheet", default="", help="folder for contact sheets to check by eye")
-    ap.add_argument("--only", default="", help="comma-separated sets: suits,ghost,ghost_back,views,ghost_vest")
+    ap.add_argument("--only", default="", help="comma-separated sets: suits,open,ghost,ghost_back,views,ghost_vest")
     args = ap.parse_args()
     sets = {
         "suits": (ASSETS / "suits", suits, lambda k, b: (410, 420, 620, 680)),
@@ -290,6 +341,8 @@ def main():
     if (ASSETS / "views" / "front_vest__single_4_none_pointed.webp").exists():
         sets["views"] = (ASSETS / "views", lambda: vests(ASSETS / "views", "front_vest__", 5, 4.5, 9),
                          lambda k, b: (330, 380, 700, 820))
+    if (ASSETS / "open").exists():
+        sets["open"] = (ASSETS / "open", open_set, lambda k, b: (360, 380, 680, 760))
     if (ASSETS / "ghost" / "vest").exists():
         sets["ghost_vest"] = (ASSETS / "ghost" / "vest", lambda: vests(ASSETS / "ghost" / "vest", "front__", 6, 5, 11),
                               lambda k, b: (500, 150, 1100, 750))

@@ -442,6 +442,8 @@ button:disabled { cursor: not-allowed; opacity: 0.35; }
   text-decoration-color: rgba(201, 169, 110, 0.6);
 }
 .side-ctrl .jacket-toggle.on { color: var(--gold-hi); text-decoration: none; border-color: var(--gold-lo); }
+/* (buttoned is the usual state: the Open toggle is not struck through when off, only dimmer) */
+.side-ctrl .open-toggle { text-decoration: none; }
 .side-ctrl button:hover:not(:disabled):not(.on) { background: rgba(201, 169, 110, 0.12); }
 
 /* Toolbar along the top of the frame: the controls never sit on the picture. */

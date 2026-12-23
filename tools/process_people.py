@@ -26,6 +26,7 @@ import process_model as pm  # noqa: E402  (alignment and masks are shared with t
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SUITS = ROOT / "src" / "assets" / "suits"
+OPEN = ROOT / "src" / "assets" / "open"
 OUT = ROOT / "src" / "assets" / "people"
 W, H = pm.W, pm.H
 FEATHER = 14       # px over which the layer fades out at its box edges
@@ -33,9 +34,9 @@ SEARCH = 14        # px searched when fitting each variant's head and hands to t
 REGIONS = ("head", "left", "right")
 
 
-def load_suit(key):
-    a = np.asarray(Image.open(SUITS / f"{key}.webp").convert("RGBA"))
-    m = np.asarray(Image.open(SUITS / f"{key}.mask.png"))
+def load_suit(key, folder=SUITS):
+    a = np.asarray(Image.open(folder / f"{key}.webp").convert("RGBA"))
+    m = np.asarray(Image.open(folder / f"{key}.mask.png"))
     person = (a[..., 3] > 128) & (m[..., 0] < 128) & (m[..., 1] < 128)  # skin, hair, shirt, shoes
     return a, m, person
 
@@ -89,9 +90,12 @@ def fit_variants(master_person, bxs):
     pad = SEARCH + 2
     M = np.pad(master_person, pad)
     fit = {}
-    for p in sorted(SUITS.glob("*.webp")):
-        key = p.name[:-5]
-        _, _, person = load_suit(key)
+    # the jackets, and the same jackets worn open (src/assets/open/, tools/process_open.py) as "open/<key>"
+    pics = [(p.name[:-5], SUITS, p.name[:-5]) for p in sorted(SUITS.glob("*.webp"))]
+    pics += [(p.name[:-5], OPEN, f"open/{p.name[:-5]}") for p in sorted(OPEN.glob("*.webp"))]
+    for key, folder, name_ in pics:
+        _, _, person = load_suit(key, folder)
+        key = name_
         P = np.pad(person, pad)
         fit[key] = {}
         for name in REGIONS:
@@ -149,7 +153,7 @@ def main():
     bxs = boxes(master_rgba, master_mask, master_person)
     if args.fit_only or not args.folder:
         (OUT / "fit.json").write_text(json.dumps(fit_variants(master_person, bxs)))
-        print(f"fit.json: {len(list(SUITS.glob('*.webp')))} jackets")
+        print(f"fit.json: {len(list(SUITS.glob('*.webp')))} jackets, {len(list(OPEN.glob('*.webp')))} open")
         return
 
     # where the layer applies (shared by every model)

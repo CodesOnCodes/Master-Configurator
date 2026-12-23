@@ -4,11 +4,15 @@
 // The back of the jacket is the same for every lapel, button and style: only the vent changes it. The jacket
 // covers the back pockets, so they show with the jacket off. A waistcoat (src/assets/views/front_vest__*,
 // back_vest) shows with the jacket off, and from the front in the jacket's opening; from behind the jacket hides it.
+// The jacket worn open (src/assets/open/, same keys as the jackets; tools/process_open.py) is a viewing choice,
+// from the front with the jacket on; there is no open picture of the shawl lapel.
 import { hasPicture, loadDressed, loadVariant, pocketId } from './recolor.js';
 
 const reports = import.meta.glob('./assets/views/report.json', { eager: true, import: 'default' });
 const fits = import.meta.glob('./assets/views/fit.json', { eager: true, import: 'default' });
 const adjusterFiles = import.meta.glob('./assets/views/adjusters.json', { eager: true, import: 'default' });
+const openReports = import.meta.glob('./assets/open/report.json', { eager: true, import: 'default' });
+const openReport = Object.values(openReports)[0] ?? {};
 const report = Object.values(reports)[0] ?? {};
 const adjusters = Object.values(adjusterFiles)[0] ?? {};
 const fit = Object.values(fits)[0] ?? {};
@@ -35,6 +39,10 @@ const bandFor = (c, side) => {
 /** Which views have pictures. */
 export const HAS_BACK = hasPicture('views', 'back_jacket__none');
 export const HAS_NO_JACKET = hasPicture('views', 'front_trousers__regular_none_no');
+/** Whether the jacket can be shown open (a picture of it worn open exists). */
+export const HAS_OPEN = hasPicture('open', 'single_2_notch_standard');
+export const hasOpen = (variantKey) => hasPicture('open', variantKey);
+
 /** The waistcoat is drawn when it is ordered and its picture exists (tools/process_vests.py). */
 export const vestShown = (c) => c.vest === 'yes' && hasPicture('views', vestFront(c));
 
@@ -42,7 +50,7 @@ export const vestShown = (c) => c.vest === 'yes' && hasPicture('views', vestFron
  * What to show: { key, load() }. `key` names the picture (changes when it does); `fitKey` is the picture whose
  * head and hands the other models' layers are fitted to.
  */
-export function pictureFor(config, variantKey, side, jacket) {
+export function pictureFor(config, variantKey, side, jacket, open = false) {
   // other pockets (tools/process_pockets.py) show from the front: the jacket's with the jacket on, the
   // waistcoat's with it off (with the jacket on, the jacket covers the waistcoat's pockets)
   const pk = side === 'front' ? {
@@ -50,13 +58,13 @@ export function pictureFor(config, variantKey, side, jacket) {
     vest: !jacket && vestShown(config) && config.vestPockets && config.vestPockets !== 'jetted' ? config.vestPockets : null,
   } : null;
   const tag = pocketId(pk);
-  if (!tag) return pick(config, variantKey, side, jacket, loadVariant, loadDressed);
+  if (!tag) return pick(config, variantKey, side, jacket, loadVariant, loadDressed, open);
   const r = pick(config, variantKey, side, jacket, (k, set = 'suits') => loadVariant(k, set, pk),
-    (b, l, bb, v = null, band = null) => loadDressed(b, l, bb, v, band, pk));
+    (b, l, bb, v = null, band = null) => loadDressed(b, l, bb, v, band, pk), open);
   return { ...r, key: r.key + tag };
 }
 
-function pick(config, variantKey, side, jacket, loadVariant, loadDressed) {
+function pick(config, variantKey, side, jacket, loadVariant, loadDressed, open) {
   const vest = vestShown(config);
   if (side === 'back' && HAS_BACK) {
     if (!jacket && vest && hasPicture('views', VEST_BACK)) {
@@ -103,14 +111,31 @@ function pick(config, variantKey, side, jacket, loadVariant, loadDressed) {
     return { key: legs, fitKey: legs, load: () => loadVariant(legs, 'views') };
   }
   const vk = vest ? vestFront(config) : null;
+  // the jacket buttoned (src/assets/suits/) or worn open (src/assets/open/: its head and hands fit as "open/<key>")
+  const set = open && hasOpen(variantKey) ? 'open' : 'suits';
+  const id = set === 'open' ? `open/${variantKey}` : variantKey;
   if (!ownLegs && !vk && !band) {
-    return { key: variantKey, fitKey: variantKey, load: () => loadVariant(variantKey) };
+    return { key: id, fitKey: id, load: () => loadVariant(variantKey, set) };
+  }
+  if (set === 'open') {
+    // The open jacket shows its belt, some 30 px higher than the no-jacket pictures' (its trousers were drawn
+    // with a higher rise): other legs start below that picture's own belt (and buckle), the waistband of side
+    // adjusters is moved up onto this belt, and under a waistcoat the belt's rows take the waistcoat picture's
+    // trousers (the waistcoat covers the waistband).
+    const own = openReport[variantKey]?.belt_bottom ?? openReport[variantKey]?.belt?.[1] ?? layout.front_belt_bottom;
+    const legsFrom = ownLegs ? Math.max(own + 2, (report[legs]?.belt?.[1] ?? layout.front_belt_bottom) + 24) : null;
+    const shifted = band ? { ...band, dy: own - (openReport._views_belt_bottom ?? own) } : null;
+    return {
+      key: `${id}+${ownLegs ? legs : ''}+${vk ?? ''}${bandId}`,
+      fitKey: id,
+      load: () => loadDressed({ set, key: variantKey, belt: own }, ownLegs ? legs : null, legsFrom, vk, shifted),
+    };
   }
   // the jacket picture with the ordered legs, the waistcoat in its opening and / or the side adjusters
   return {
-    key: `${variantKey}+${ownLegs ? legs : ''}+${vk ?? ''}${bandId}`,
-    fitKey: variantKey,
-    load: () => loadDressed({ set: 'suits', key: variantKey }, ownLegs ? legs : null, layout.front_belt_bottom, vk, band),
+    key: `${id}+${ownLegs ? legs : ''}+${vk ?? ''}${bandId}`,
+    fitKey: id,
+    load: () => loadDressed({ set, key: variantKey }, ownLegs ? legs : null, layout.front_belt_bottom, vk, band),
   };
 }
 

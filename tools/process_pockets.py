@@ -18,6 +18,7 @@ Output: src/assets/pockets/
         families: 'jacket' (targets: every src/assets/suits picture), 'vest' (src/assets/views/front_vest__*),
                   'ghost_vest' (src/assets/ghost/vest/front__*).
 Usage:  python3 -I tools/process_pockets.py "<folder>"     (npm run pockets -- "<folder>")
+        npm run pockets -- --open-only   only the open jackets' pockets (after npm run open)
 Needs the jacket set, the views (process_views.py, process_vests.py) and the ghost waistcoats first.
 """
 import argparse, json, pathlib, re, sys
@@ -239,10 +240,111 @@ def shift(img, dx, dy, fill=255):
     return out
 
 
+# The jackets worn open: their fronts swing out, so the flaps show foreshortened (about 40 x 44 px against the
+# master's 65 x 50) and each picture's own sit a little elsewhere. Each flap is found by matching the flaps of one open
+# picture, measured by eye (OPEN_REF_FLAPS), on the brightness less its broad light, the backdrop and the dark lining
+# filled with cloth (their edges drew the match); scale 0.95 - 1.15 across, 0.85 - 1.15 down.
+OPEN_REF = "single_2_notch_standard"
+OPEN_REF_FLAPS = [(352, 627, 392, 671), (629, 628, 669, 671)]
+MASTER_FLAPS = [(355, 630, 420, 680), (605, 630, 670, 680)]           # 65 x 50 at (387.5, 655) and (637.5, 655)
+# flaps partly behind the arm, where the match was ambiguous: measured by eye (x0, y0, x1, y1), per side
+OPEN_BY_EYE = {
+    "double_4_notch_standard": {1: (638, 626, 679, 670)},
+    "double_6_notch_standard": {1: (637, 626, 678, 670)},
+    "single_1_notch_standard": {1: (626, 630, 670, 673)},
+}
+
+
+def open_detail(key):
+    T = flat(rgba(A / "open" / f"{key}.webp"))
+    c = top_cloth(A / "open", key)
+    L = lum(T)
+    ref = np.median(L[c])
+    L = ndi.gaussian_filter(np.where(c & (L > 0.6 * ref), L, ref), 0.7)
+    return L - ndi.uniform_filter(L, 25)
+
+
+def open_flap(det, tpl_det, side, pad=8):
+    """The flap's box in an open picture (det), from the reference picture's (tpl_det)."""
+    x0, y0, x1, y1 = OPEN_REF_FLAPS[side]
+    tpl = tpl_det[y0 - pad:y1 + pad, x0 - pad:x1 + pad]
+    th, tw = tpl.shape
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+
+    def sc(kx, ky, dx, dy):
+        t = np.asarray(Image.fromarray(tpl).resize((int(round(tw * kx)), int(round(th * ky))), Image.BILINEAR))
+        t = (t - t.mean()) / (t.std() + 1e-6)
+        h, w = t.shape
+        X, Y = int(round(cx + dx - w / 2)), int(round(cy + dy - h / 2))
+        q = det[Y:Y + h, X:X + w]
+        return float(((q - q.mean()) / (q.std() + 1e-6) * t).mean())
+
+    best = (-9, 1, 1, 0, 0)
+    for kx in np.arange(0.95, 1.16, 0.05):
+        for ky in np.arange(0.85, 1.16, 0.05):
+            for dy in range(-20, 21, 2):
+                for dx in range(-30, 31, 2):
+                    s = sc(kx, ky, dx, dy)
+                    if s > best[0]:
+                        best = (s, kx, ky, dx, dy)
+    _, a, b, c0, d0 = best
+    for kx in np.clip(np.arange(a - 0.04, a + 0.041, 0.02), 0.95, 1.15):
+        for ky in np.arange(b - 0.04, b + 0.041, 0.02):
+            for dy in range(d0 - 1, d0 + 2):
+                for dx in range(c0 - 1, c0 + 2):
+                    s = sc(kx, ky, dx, dy)
+                    if s > best[0]:
+                        best = (s, kx, ky, dx, dy)
+    s, kx, ky, dx, dy = best
+    w, h = (x1 - x0) * kx, (y1 - y0) * ky
+    return round(s, 3), (cx + dx - w / 2, cy + dy - h / 2, cx + dx + w / 2, cy + dy + h / 2)
+
+
+def open_targets(report):
+    """The jackets worn open (src/assets/open/, tools/process_open.py): each side's flap found (open_flap), stored
+    as [dx, dy, gain, score, kx, ky]: the page scales the patch about the old pockets' box centre by (kx, ky) and
+    moves it by (dx, dy), so the master's flap lands on this one."""
+    odir = A / "open"
+    ref = open_detail(OPEN_REF)
+    for p in sorted(odir.glob("*.webp")):
+        key = p.stem
+        det = open_detail(key)
+        sides = []
+        for side in (0, 1):
+            if side in OPEN_BY_EYE.get(key, {}):
+                score, b = 1.0, OPEN_BY_EYE[key][side]
+            else:
+                score, b = open_flap(det, ref, side)
+            mx0, my0, mx1, my1 = MASTER_FLAPS[side]
+            ox0, oy0, ox1, oy1 = JACKET_OLD[side]
+            O = ((ox0 + ox1) / 2, (oy0 + oy1) / 2)
+            F = ((mx0 + mx1) / 2, (my0 + my1) / 2)
+            kx, ky = (b[2] - b[0]) / (mx1 - mx0), (b[3] - b[1]) / (my1 - my0)
+            T = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+            dx = T[0] - O[0] - kx * (F[0] - O[0])
+            dy = T[1] - O[1] - ky * (F[1] - O[1])
+            sides.append([int(round(dx)), int(round(dy)), 1.0, score, round(kx, 4), round(ky, 4)])
+        report["targets"][f"open/{key}"] = sides
+        print(f"open {key:26s} {sides}", flush=True)
+    print("open jacket targets", sum(k.startswith("open/") for k in report["targets"]))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("folder")
+    ap.add_argument("folder", nargs="?", default="")
+    ap.add_argument("--open-only", action="store_true",
+                    help="only (re)find the pockets in the open jackets' pictures (after npm run open)")
     args = ap.parse_args()
+    if args.open_only:
+        report = json.loads((OUT / "pockets.json").read_text())
+        open_targets(report)
+        (OUT / "pockets.json").write_text(json.dumps(report, indent=1))
+        weak = {k: v for k, v in report["targets"].items() if k.startswith("open/") and min(s[3] for s in v) < 0.45}
+        if weak:
+            print("WEAK matches (check by eye):", json.dumps(weak))
+        return
+    if not args.folder:
+        sys.exit("usage: process_pockets.py <folder>   or   --open-only")
     src = pathlib.Path(args.folder)
     files = {p.stem: p for p in src.rglob("*") if p.suffix.lower() in pm.EXTS and not p.name.startswith(".")}
     OUT.mkdir(parents=True, exist_ok=True)
@@ -269,6 +371,8 @@ def main():
         key = p.stem
         report["targets"][f"suits/{key}"] = locate(M, flat(rgba(p)), top_cloth(suits, key), as_locate(JACKET_OLD), mcloth)
     print("jacket targets", sum(k.startswith("suits/") for k in report["targets"]))
+    if (A / "open").exists():
+        open_targets(report)
 
     # --- the jacket alone (the garment view): the same patches, each side scaled and moved onto the product
     # shot's own flap pockets (its jacket is a little smaller and wider apart than on the model)
@@ -378,7 +482,7 @@ def main():
     print("ghost vest targets", sum(k.startswith("ghost/vest/") for k in report["targets"]))
 
     (OUT / "pockets.json").write_text(json.dumps(report, indent=1))
-    weak = {k: v for k, v in report["targets"].items() if min(s[3] for s in v) < 0.25}
+    weak = {k: v for k, v in report["targets"].items() if min(s[3] for s in v) < 0.45}
     if weak:
         print("WEAK matches (check by eye):", json.dumps(weak))
 

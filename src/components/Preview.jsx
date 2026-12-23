@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { findValue, trouserCloth, twoCloths, vestCloth } from '../config.js';
 import { paint, warmShirt } from '../recolor.js';
-import { HAS_BACK, HAS_NO_JACKET, pictureFor, vestShown } from '../views.js';
+import { HAS_BACK, HAS_NO_JACKET, HAS_OPEN, hasOpen, pictureFor, vestShown } from '../views.js';
 import { resolveVariant } from '../variants.js';
 import { PEOPLE, loadPerson, fitFor, hasBack } from '../people.js';
 
@@ -70,10 +70,13 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
   // Front or back, jacket on or off. Some choices turn the model to show what they change (see below).
   const [side, setSide] = useState('front');
   const [jacket, setJacket] = useState(true);
+  // the jacket buttoned or worn open (a viewing choice, from the front with the jacket on; not the shawl lapel)
+  const [open, setOpen] = useState(false);
   const backOk = HAS_BACK && hasBack(person); // a model without a back layer is shown from the front only
   const shownSide = backOk ? side : 'front';
   const { variant, exact } = resolveVariant(config);
-  const pic = pictureFor(config, variant.key, shownSide, jacket || !HAS_NO_JACKET);
+  const openOk = HAS_OPEN && hasOpen(variant.key);
+  const pic = pictureFor(config, variant.key, shownSide, jacket || !HAS_NO_JACKET, open);
   const fabric = findValue('fabric', config.fabric);
   const tie = findValue('tie', config.tie);
   const shirt = findValue('shirt', config.shirt);
@@ -112,7 +115,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
         .join(' · ')
     : shownSide === 'back'
       ? `Back · ${label('vent').toLowerCase()}`
-      : jacketCaption;
+      : open && openOk ? `${jacketCaption} · worn open` : jacketCaption;
 
   // Each step frames its part of the suit: the trousers and waistcoat steps take the jacket off.
   useEffect(() => {
@@ -187,6 +190,7 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
     const list = [];
     if (backOk) list.push([pictureFor(config, variant.key, other, jacketOn), other]);
     if (HAS_NO_JACKET) list.push([pictureFor(config, variant.key, shownSide, !jacketOn), shownSide]);
+    if (openOk && jacketOn && shownSide === 'front') list.push([pictureFor(config, variant.key, 'front', true, !open), 'front']);
     if (jacketOn && (shownSide === 'back' || focus === 'jacket')) { // (the vents are chosen on the Jacket step)
       for (const v of ['none', 'centre', 'side']) {
         if (v !== config.vent) list.push([pictureFor({ ...config, vent: v }, variant.key, 'back', true), 'back']);
@@ -376,6 +380,18 @@ export default function Preview({ config, focus = 'full', onShowGarment, person 
                 onClick={() => setJacket(!jacketOn)}
               >
                 Jacket
+              </button>
+            )}
+            {HAS_OPEN && (
+              <button
+                type="button"
+                className={`jacket-toggle open-toggle ${open && openOk && jacketOn && shownSide === 'front' ? 'on' : ''}`}
+                aria-pressed={open && openOk && jacketOn && shownSide === 'front'}
+                disabled={!openOk || !jacketOn || shownSide !== 'front'}
+                title={!openOk ? 'No open view of the shawl lapel yet' : !jacketOn || shownSide !== 'front' ? 'From the front, with the jacket on' : open ? 'Button the jacket' : 'Wear the jacket open'}
+                onClick={() => setOpen(!open)}
+              >
+                Open
               </button>
             )}
           </div>
